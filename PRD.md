@@ -1,80 +1,166 @@
 # Product Requirements Document (PRD)
-**Nama Produk:** Enterprise Quotation Management System (QMS)  
-**Versi:** 1.1 (MVP & Enterprise Roadmap)  
-**Tech Stack:** Laravel 12, Inertia.js, React 19 (TypeScript), Tailwind CSS, shadcn/ui, PostgreSQL 16  
+**Nama Produk:** Enterprise Quotation Management System (QMS)
+**Versi:** 2.0 (MVP Single-Company)
+**Tech Stack:** Laravel 13, Inertia.js, React 19 (TypeScript), Tailwind CSS, shadcn/ui, PostgreSQL 18
 
 ---
 
 ## 1. Ringkasan & Tujuan Produk
+
 ### 1.1 Latar Belakang Masalah
 Proses pembuatan penawaran harga (*quotation*) secara manual menggunakan Excel atau Word di perusahaan menimbulkan tiga masalah utama: kebocoran margin akibat diskon tanpa persetujuan, ketidakkonsistenan perhitungan pajak (PPN), serta hilangnya jejak revisi dokumen selama negosiasi dengan klien.
 
 ### 1.2 Tujuan Produk
 Membangun aplikasi web B2B terpusat yang mempercepat pembuatan penawaran harga, mengontrol siklus persetujuan (*approval*), menjaga riwayat revisi secara otomatis, dan menghasilkan dokumen PDF resmi ber-kop surat perusahaan.
 
----
-
-## 2. Peran Pengguna & Matriks Hak Akses (RBAC)
-Sistem menerapkan pemisahan tugas (*Segregation of Duties*) menggunakan paket `spatie/laravel-permission`:
-
-| Fitur / Aksi | Sales Executive | Sales Manager | Admin |
-| :--- | :---: | :---: | :---: |
-| Kelola Master Pelanggan | Ya (Miliknya) | Ya (Semua) | Ya (Semua) |
-| Kelola Master Produk & Harga | Lihat Saja | Ya | Ya |
-| Buat & Edit Draft Penawaran | Ya (Miliknya) | Ya | Ya |
-| Buat Revisi (`Rev 1`, `Rev 2`) | Ya (Miliknya) | Ya | Ya |
-| Submit Penawaran ke Manager | Ya | Ya | Ya |
-| Approve / Reject Penawaran | Tidak | Ya | Ya |
-| Export PDF | Ya (`Approved`/`Sent`) | Ya | Ya |
-| Pengaturan Profil & Kop Surat | Tidak | Tidak | Ya |
-| Manajemen User & Role | Tidak | Tidak | Ya |
+### 1.3 Batasan Arsitektur
+* **Single-company (bukan SaaS).** Satu instalasi melayani satu perusahaan. Tidak ada tabel `companies`, tidak ada `company_id`, tidak ada *tenant switcher*. Profil perusahaan disimpan sebagai satu baris di `company_profiles`.
+* **Zona waktu:** seluruh timestamp disimpan dalam **UTC** dan ditampilkan dalam **WIB (Asia/Jakarta)**. Tanggal dokumen (`quotation_date`, `valid_until`) adalah tanggal kalender WIB.
+* **Mata uang:** IDR. Nilai uang disimpan `NUMERIC(19,4)`, dihitung dengan `BCMath`, dan dibulatkan *half-up* ke 0 desimal saat disimpan (nilai tersimpan = nilai tercetak).
 
 ---
 
-## 3. Ruang Lingkup Fase 1: MVP (Core Release)
+## 2. Peran Pengguna & Matriks Hak Akses
+
+RBAC memakai `spatie/laravel-permission`. Nama role kanonik (slug) dipakai di kode; label ditampilkan dalam dua bahasa.
+
+| Slug | Label |
+| :--- | :--- |
+| `sales_executive` | Sales Executive / Account Executive |
+| `sales_manager` | Sales Manager / Supervisor |
+| `admin` | System Admin / IT Admin |
+| `director` | Director / Head of Sales |
+| `finance` | Finance / Commercial Controller |
+| `sales_admin` | Sales Admin / Presales |
+
+### 2.1 Tanggung Jawab & Batasan
+
+**Sales Executive / Account Executive** — ujung tombak negosiasi klien.
+* Mengelola pelanggan miliknya, membuat draf, submit, membuat revisi, mengunduh PDF yang sudah `Approved`/`Sent`, memperbarui status akhir `Accepted`/`Declined`.
+* Tidak boleh mengubah harga katalog, tidak melihat penawaran sales lain, tidak boleh menyetujui, tidak melihat `cost_price`.
+
+**Sales Manager / Supervisor** — pengendali target dan margin tim.
+* Melihat seluruh penawaran tim, meninjau kewajaran diskon, menyetujui/menolak penawaran standar (diskon ≤ 15%), memindahkan kepemilikan pelanggan (`sales_owner_id`).
+
+**System Admin / IT Admin** — pengelola konfigurasi.
+* Profil perusahaan, akun pengguna, penetapan role, log aktivitas.
+
+**Director / Head of Sales** — approver tier 2 (fase lanjutan).
+* Persetujuan akhir untuk penawaran bernilai > **Rp1.000.000.000** atau diskon di atas kewenangan Sales Manager.
+
+**Finance / Commercial Controller** — penjaga kepatuhan pajak dan arus kas (fase lanjutan).
+* Verifikasi termin pembayaran, kesesuaian PPN, pemantauan HPP (`cost_price`) vs harga jual.
+
+**Sales Admin / Presales** — pendukung administratif (fase lanjutan).
+* Menyusun rincian item teknis dan draf atas instruksi Sales Executive; tanpa wewenang approval dan tanpa wewenang negosiasi akhir.
+
+### 2.2 Matriks Hak Akses
+
+`Milik` = hanya data dengan `sales_owner_id` / `created_by` miliknya. `Semua` = seluruh data. `—` = tidak diizinkan.
+
+| Fitur / Aksi | SE | SM | Admin | Director | Finance | Sales Admin |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| Kelola master pelanggan | Milik | Semua | Semua | Lihat | Lihat | Lihat |
+| Lihat `cost_price` (HPP) | — | Ya | Ya | Ya | Ya | — |
+| Kelola master produk & harga | Lihat | Ya | Ya | Lihat | Lihat | Lihat |
+| Buat & edit draf penawaran | Milik | Semua | Semua | — | — | Ya (`created_by` dirinya) |
+| Submit ke Manager | Milik | Semua | Semua | — | — | Ya |
+| Approve / Reject (single-tier) | — | Ya | Ya | Ya¹ | — | — |
+| Buat revisi (`Rev N`) | Milik | Semua | Semua | — | — | Ya |
+| Export PDF (`Approved`/`Sent`) | Milik | Semua | Semua | Semua | Semua | Semua |
+| Update status akhir `Accepted`/`Declined` | Milik | Semua | Semua | — | — | — |
+| Pindahkan kepemilikan pelanggan | — | Ya | Ya | — | — | — |
+| Profil perusahaan & tarif PPN | — | — | Ya | — | — | — |
+| Manajemen user & role | — | — | Ya | — | — | — |
+| Lihat log aktivitas | — | Ya | Ya | Ya | Ya | — |
+
+¹ MVP: satu tingkat approval (Sales Manager/Admin). Ambang Director Rp1.000.000.000 dan batas diskon bertingkat aktif di fase lanjutan (ADV-01).
+
+---
+
+## 3. Ruang Lingkup Fase 1: MVP
 
 ### MVP-01: Login & Hak Akses per Peran
-* Autentikasi berbasis sesi Laravel + Inertia, pengaturan status aktif akun (`is_active`), dan pembatasan akses data berbasis *Laravel Policies*.
+* Autentikasi berbasis sesi Laravel + Inertia; registrasi publik **dimatikan** (akun dibuat Admin).
+* `users.is_active`; user nonaktif tidak boleh login dan sesi aktifnya ditolak pada request berikutnya.
+* Otorisasi berbasis Laravel Policies + `spatie/laravel-permission`.
 
 ### MVP-02: Master Data Pelanggan, Produk/Jasa, & Harga
-* **Pelanggan (`customers`):** Nama perusahaan, PIC, jabatan, email, telepon/WhatsApp, NPWP, alamat penagihan, dan termin pembayaran bawaan.
-* **Produk/Jasa (`products`):** Kode SKU, nama item, deskripsi standar, tipe (`goods` / `service`), satuan (`pcs`, `unit`, `paket`, `mandays`), harga jual standar, dan status objek PPN.
+* **Pelanggan (`customers`):** nama perusahaan, PIC, jabatan, email, telepon/WhatsApp, NPWP, alamat penagihan, termin pembayaran bawaan, `sales_owner_id`.
+* **Produk/Jasa (`products`):** SKU unik, nama item, deskripsi standar, tipe (`goods`/`service`), satuan (`pcs`, `unit`, `paket`, `mandays`), harga jual standar (`base_price`), harga modal (`cost_price`), status objek PPN (`is_taxable`), status aktif.
 
 ### MVP-03: Pembuatan Penawaran (*Quotation Builder*)
-* **Header:** Pemilihan pelanggan, tanggal penawaran, masa berlaku (`valid_until`), syarat pembayaran (`payment_terms`), dan syarat & ketentuan (`terms_and_conditions`).
-* **Item & Kalkulasi:** Tambah/hapus baris item, diskon per baris (`%` atau `Rp`), diskon global, serta kalkulasi PPN otomatis (tarif PPN dinamis dari pengaturan perusahaan, misal 11% atau 12%).
+* **Header:** pelanggan, tanggal penawaran, masa berlaku (`valid_until`), syarat pembayaran, syarat & ketentuan.
+* **Item:** tambah/hapus baris, diskon per baris (`percentage`/`fixed`), diskon global, PPN otomatis dengan tarif dari `company_profiles.default_tax_rate`.
+* Item kustom (*ad-hoc*) tanpa `product_id` diperbolehkan; `item_name`, `unit`, `unit_price`, `is_taxable` disalin sebagai *snapshot*.
 
 ### MVP-04: Penomoran Otomatis & Sistem Revisi
-* Format penomoran otomatis per bulan (contoh: `QT/2026/12/0001`).
-* Fitur **"Buat Revisi"** yang menyalin dokumen menjadi `QT/2026/12/0001-Rev1`, `Rev2`, dst., serta mengunci dokumen versi lama sebagai arsip baca-saja (*read-only*).
+* Format: `QT/YYYY/MM/NNNN` (contoh `QT/2026/12/0001`), urut per `(prefix, year, month)`.
+* **Revisi** menyalin dokumen menjadi `QT/2026/12/0001-Rev1`, `-Rev2`, dst. Revisi **tidak** mengambil nomor urut baru; nomor urut baru hanya untuk dokumen baru atau *clone*.
+* Versi lama ditandai `is_latest = false` dan bersifat arsip baca-saja.
+* Rantai revisi: `root_quotation_id` → dokumen Rev 0; `parent_quotation_id` → versi persis sebelumnya.
 
 ### MVP-05: Siklus Status Penawaran
-* Alur status ketat: `Draft` $\rightarrow$ `Submitted` $\rightarrow$ `Approved` / `Rejected` $\rightarrow$ `Sent` $\rightarrow$ `Accepted` / `Declined` / `Expired`.
+`Draft` → `Submitted` → `Approved` / `Rejected` → `Sent` → `Accepted` / `Declined` / `Expired`.
+Transisi sah didefinisikan di enum `QuotationStatus`; setiap transisi menulis `quotation_logs`.
 
 ### MVP-06: Export PDF Resmi
-* Cetak dokumen A4 ber-kop surat, logo perusahaan, rincian item multi-halaman, informasi rekening pembayaran, syarat ketentuan, dan blok tanda tangan.
+* A4 ber-kop surat, logo perusahaan, rincian item multi-halaman, informasi rekening, syarat & ketentuan, blok tanda tangan.
+* Hanya untuk status `Approved` dan `Sent`.
 
 ### MVP-07: Pelengkap Wajib MVP
-* **Pengaturan Profil Perusahaan:** Upload logo, alamat kop surat, NPWP, info rekening bank, dan template Syarat & Ketentuan.
-* **Duplikasi Penawaran (*Clone*):** Menyalin penawaran lama untuk dibuatkan ke klien baru dalam 1 klik.
-* **Otomatisasi Kedaluwarsa:** *Cron job* harian yang otomatis mengubah status `Sent` menjadi `Expired` jika melewati `valid_until`.
-* **Log Aktivitas Dokumen:** Mencatat riwayat waktu, pelaku, dan alasan setiap perubahan status.
+* **Profil Perusahaan:** logo, alamat kop surat, NPWP, info rekening bank, template Syarat & Ketentuan, tarif PPN default.
+* **Duplikasi Penawaran (*Clone*):** menyalin penawaran lama untuk klien baru, selalu menghasilkan nomor baru berstatus `Draft`.
+* **Otomatisasi Kedaluwarsa:** *cron* harian mengubah `Sent` → `Expired` bila melewati `valid_until` (perbandingan tanggal WIB).
+* **Log Aktivitas Dokumen:** waktu, pelaku, aksi, status asal/tujuan, catatan, IP.
 
 ---
 
-## 4. Ruang Lingkup Fase 2: Lanjutan (Enterprise & Automation)
-* **ADV-01 — Approval Bertingkat (*Multi-Tier Approval Matrix*):** Aturan persetujuan dinamis berdasarkan nilai total penawaran, persentase diskon, atau batas minimum *Gross Margin* (HPP).
-* **ADV-02 — Kirim via Email/WhatsApp & Tautan Klien:** Portal publik tanpa login berbasis *signed token* agar klien dapat melihat penawaran, mengunduh PDF, dan menekan tombol Setuju/Minta Revisi.
-* **ADV-03 — Tanda Tangan Digital & QR Code Verifikasi:** Penyematan *e-signature* internal & klien serta QR Code unik di PDF untuk memvalidasi keaslian dokumen.
-* **ADV-04 — Konversi ke Sales Order / Proforma Invoice:** Konversi 1-klik dari penawaran berstatus `Accepted` ke dokumen pesanan penjualan atau tagihan uang muka.
-* **ADV-05 — Dashboard Win Rate & Pipeline Penjualan:** Grafik nilai *pipeline* aktif, rasio keberhasilan (*Win Rate %*), performa per *sales*, dan analisis alasan penolakan.
-* **ADV-06 — Pengingat Otomatis:** Notifikasi pengingat *follow-up* (H+3 setelah dikirim) dan peringatan H-3 sebelum masa berlaku penawaran habis.
+## 4. Aturan Bisnis (Wajib Dipatuhi Implementasi)
+
+### 4.1 Perhitungan
+```
+gross_line      = unit_price × quantity
+discount_amount = (percentage) gross_line × discount_value / 100
+                = (fixed)      discount_value
+line_total      = gross_line − discount_amount
+
+subtotal        = Σ line_total
+discount_amount (global) = (percentage) subtotal × discount_value / 100
+                         = (fixed)      discount_value
+```
+* **Diskon global dialokasikan proporsional** ke setiap baris berdasarkan `line_total`. Contoh: baris kena PPN 1.000.000 dan baris non-PPN 500.000, diskon global 150.000 → 100.000 ke baris kena PPN, 50.000 ke baris non-PPN.
+* **DPP** = Σ (`line_total` − porsi diskon global) untuk baris `is_taxable = true`.
+* **PPN** = DPP × `tax_rate` / 100.
+* **Grand total** = Σ (`line_total` − porsi diskon global) + PPN.
+* Tarif PPN disalin ke `quotations.tax_rate` saat dibuat, sehingga perubahan pengaturan tidak mengubah dokumen lama.
+* Seluruh perhitungan dengan `BCMath` skala 4; pembulatan *half-up* ke 0 desimal pada nilai yang disimpan (`line_total`, `discount_amount`, `dpp_amount`, `tax_amount`, `subtotal`, `grand_total`).
+* Server menghitung ulang total saat submit; angka dari klien tidak dipercaya.
+
+### 4.2 Penomoran & Revisi
+* `document_sequences` unik per `(prefix, year, month)`; pengambilan nomor memakai `SELECT … FOR UPDATE` di dalam transaksi.
+* Revisi hanya sah dari status `Rejected`, `Approved`, `Sent`, dan `Expired`.
+* Dokumen lama yang sudah direvisi tidak dapat diedit maupun dihapus.
+
+### 4.3 Kedaluwarsa
+* Scheduler harian: `Sent` + `valid_until < hari ini (WIB)` → `Expired`, dicatat di log dengan `user_id = NULL`.
 
 ---
 
-## 5. Implementation Checklist (TODO)
-* [ ] **Fase 1:** Setup Laravel 12 + Inertia React (TS) + PostgreSQL 16 + Spatie RBAC + Migrasi Database.
-* [ ] **Fase 2:** Halaman Pengaturan Perusahaan, CRUD Master Pelanggan, dan CRUD Master Produk/Jasa.
-* [ ] **Fase 3:** Implementasi `QuotationCalculatorService` (`BCMath`), `DocumentNumberGenerator` (`lockForUpdate`), dan UI *Quotation Builder*.
-* [ ] **Fase 4:** State Machine `QuotationStatus`, alur *Approval/Reject*, fitur *Revise* (`-Rev1`), dan *Scheduler* status `Expired`.
-* [ ] **Fase 5:** Export PDF A4 (`spatie/laravel-pdf`) dan *Automated Feature Tests* dengan Pest PHP.
+## 5. Ruang Lingkup Fase 2: Lanjutan (Enterprise & Automation)
+* **ADV-01 — Approval Bertingkat:** matrix approval berdasarkan nilai total (> Rp1.000.000.000 → Director), persentase diskon, atau batas minimum *gross margin* (`cost_price`).
+* **ADV-02 — Kirim via Email/WhatsApp & Tautan Klien:** portal publik tanpa login berbasis *signed token*.
+* **ADV-03 — Tanda Tangan Digital & QR Code Verifikasi.**
+* **ADV-04 — Konversi ke Sales Order / Proforma Invoice** (pemilik proses: Finance).
+* **ADV-05 — Dashboard Win Rate & Pipeline** (pemilik proses: Director).
+* **ADV-06 — Pengingat Otomatis** follow-up H+3 dan H−3 sebelum kedaluwarsa.
+
+---
+
+## 6. Implementation Checklist (TODO)
+* [x] Dokumen: PRD, ERD, skema DB, UML, glosarium (single-company, Laravel 13, PostgreSQL 18)
+* [ ] **Fase 1:** Scaffold Laravel 13 React starter kit, PostgreSQL 18 (`DB_QMS`), Spatie RBAC, migrasi, seeder admin + 6 role, middleware `is_active`, register dimatikan
+* [ ] **Fase 2:** Profil perusahaan, CRUD master pelanggan, CRUD master produk/jasa
+* [ ] **Fase 3:** `QuotationCalculatorService` (BCMath + alokasi diskon proporsional), `DocumentNumberGenerator` (`FOR UPDATE`), UI *Quotation Builder*
+* [ ] **Fase 4:** State machine `QuotationStatus`, approval/reject, revisi (`-RevN`), scheduler `Expired`
+* [ ] **Fase 5:** Export PDF A4 (`spatie/laravel-pdf`), automated feature tests (Pest)

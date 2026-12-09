@@ -1,37 +1,44 @@
 # UML Diagrams — Enterprise Quotation Management System (QMS)
 
-**Produk:** Enterprise Quotation Management System (QMS)  
-**Cakupan:** State Machine, Sequence Diagram, dan Use Case Diagram  
+**Produk:** Enterprise Quotation Management System (QMS)
+**Arsitektur:** Single-company
+**Cakupan:** State Machine, Sequence Diagram, Use Case Diagram
 
 ---
 
-## 1. UML State Diagram (Siklus Status Penawaran)
+## 1. State Diagram (Siklus Status Penawaran)
 
-Diagram ini mendefinisikan seluruh transisi status yang sah di dalam PHP Enum `QuotationStatus`:
+Transisi ini didefinisikan di enum PHP `QuotationStatus`; transisi di luar diagram = ditolak.
 
 ```mermaid
 stateDiagram-v2
     [*] --> Draft : Buat Baru / Clone
     Draft --> Submitted : Sales Submit
-    Submitted --> Approved : Manager Approve
-    Submitted --> Rejected : Manager Reject (Wajib Alasan)
+    Submitted --> Approved : Manager/Admin Approve
+    Submitted --> Rejected : Reject (alasan wajib)
     Rejected --> Draft : Buat Revisi (Rev N+1)
     Approved --> Sent : Kirim ke Klien
     Approved --> Draft : Buat Revisi (Rev N+1)
     Sent --> Accepted : Klien Deal / PO Terbit
     Sent --> Declined : Klien Menolak
-    Sent --> Expired : Cron Job Lewat Valid Until
-    Sent --> Draft : Negosiasi -> Buat Revisi (Rev N+1)
+    Sent --> Expired : Cron lewat valid_until
+    Sent --> Draft : Negosiasi -> Revisi (Rev N+1)
+    Expired --> Draft : Buat Revisi (Rev N+1)
     Accepted --> [*]
     Declined --> [*]
     Expired --> [*]
 ```
 
+Catatan:
+* Revisi hanya boleh dari status `Rejected`, `Approved`, `Sent`, `Expired`; dokumen lama menjadi arsip `is_latest = false`.
+* MVP: satu tingkat approval. Ambang Director (Rp1.000.000.000) masuk fase ADV-01.
+* Setiap transisi menulis `quotation_logs` (pelaku, status asal/tujuan, catatan, IP).
+
 ---
 
-## 2. UML Sequence Diagram — Pembuatan Penawaran & Penomoran Otomatis
+## 2. Sequence Diagram — Pembuatan Penawaran & Penomoran Otomatis
 
-Menggambarkan alur penyimpanan transaksi ACID dan penguncian baris (`FOR UPDATE`) pada PostgreSQL untuk mencegah duplikasi nomor urut dokumen:
+Simpan penawaran berstatus `Draft` (nomor diterbitkan saat dokumen dibuat) lalu submit. Penguncian baris mencegah duplikasi nomor.
 
 ```mermaid
 sequenceDiagram
@@ -42,31 +49,33 @@ sequenceDiagram
     participant Seq as DocumentNumberGenerator
     participant DB as PostgreSQL
 
-    Sales->>UI: Isi form pelanggan, item, diskon, PPN
-    UI->>UI: Hitung live preview (Subtotal, DPP, PPN, Total)
-    Sales->>UI: Klik "Simpan & Ajukan (Submit)"
-    UI->>Ctrl: POST /quotations (Inertia Request)
-    Ctrl->>Ctrl: Validasi via StoreQuotationRequest
+    Sales->>UI: Isi pelanggan, item, diskon, PPN
+    UI->>UI: Preview live (Subtotal, DPP, PPN, Total)
+    Sales->>UI: Klik "Simpan & Ajukan"
+    UI->>Ctrl: POST /quotations (Inertia)
+    Ctrl->>Ctrl: Otorisasi (Policy) + validasi StoreQuotationRequest
     Ctrl->>Act: execute(data, user)
-    Act->>DB: BEGIN TRANSACTION
-    Act->>Seq: generate(company_id, 'QT')
+    Act->>DB: BEGIN
+    Act->>Seq: generate('QT', tahun, bulan)
     Seq->>DB: SELECT last_sequence FROM document_sequences FOR UPDATE
-    DB-->>Seq: Row locked (seq = 4)
+    DB-->>Seq: row terkunci (seq = 4)
     Seq->>DB: UPDATE last_sequence = 5
     Seq-->>Act: "QT/2026/12/0005"
-    Act->>Act: Hitung ulang total via BCMath
-    Act->>DB: INSERT INTO quotations & quotation_items
-    Act->>DB: INSERT INTO quotation_logs (action: 'submitted')
-    Act->>DB: COMMIT TRANSACTION
-    Act-->>Ctrl: Quotation Model
-    Ctrl-->>UI: Redirect ke /quotations/{uuid} + Toast Sukses
+    Act->>Act: Hitung ulang total (BCMath, alokasi diskon proporsional)
+    Act->>DB: INSERT quotations (status draft) & quotation_items
+    Act->>DB: INSERT quotation_logs (created)
+    Act->>DB: UPDATE quotations (status submitted, submitted_at)
+    Act->>DB: INSERT quotation_logs (submitted)
+    Act->>DB: COMMIT
+    Act-->>Ctrl: Quotation
+    Ctrl-->>UI: Redirect /quotations/{uuid} + toast
 ```
 
 ---
 
-## 3. UML Sequence Diagram — Pembuatan Revisi (`Rev N+1`)
+## 3. Sequence Diagram — Pembuatan Revisi (`Rev N+1`)
 
-Menggambarkan proses kloning dokumen lama menjadi versi revisi baru sambil mengunci dokumen versi sebelumnya:
+Revisi tidak mengambil nomor baru: nomor root + sufiks `-RevN`.
 
 ```mermaid
 sequenceDiagram
@@ -76,62 +85,113 @@ sequenceDiagram
     participant Act as CreateQuotationRevisionAction
     participant DB as PostgreSQL
 
-    Sales->>UI: Klik "Buat Revisi" pada dokumen (Sent/Rejected/Approved)
+    Sales->>UI: Klik "Buat Revisi" (Rejected/Approved/Sent/Expired)
     UI->>Ctrl: POST /quotations/{uuid}/revise
+    Ctrl->>Ctrl: Otorisasi (Policy) + cek status sah
     Ctrl->>Act: execute(quotation, user)
-    Act->>DB: BEGIN TRANSACTION
+    Act->>DB: BEGIN
     Act->>DB: UPDATE quotations SET is_latest = false WHERE id = prev.id
-    Act->>DB: INSERT INTO quotations (revision_number = prev + 1, status = 'draft', is_latest = true)
-    Act->>DB: INSERT INTO quotation_items (copy dari prev.items)
-    Act->>DB: INSERT INTO quotation_logs (action: 'revised')
-    Act->>DB: COMMIT TRANSACTION
-    Act-->>Ctrl: New Revision Quotation
-    Ctrl-->>UI: Redirect ke /quotations/{new_uuid}/edit
+    Act->>DB: INSERT quotations (revision_number = prev + 1, root = prev.root ?? prev.id, parent = prev.id, status = 'draft', is_latest = true, quotation_number = root_number + '-RevN')
+    Act->>DB: INSERT quotation_items (salinan prev.items)
+    Act->>DB: INSERT quotation_logs (revised)
+    Act->>DB: COMMIT
+    Act-->>Ctrl: Quotation baru
+    Ctrl-->>UI: Redirect /quotations/{new_uuid}/edit
 ```
 
 ---
 
-## 4. UML Use Case Diagram (RBAC & Aktor Sistem)
+## 4. Sequence Diagram — Approval / Rejection
+
+```mermaid
+sequenceDiagram
+    actor Manager as Sales Manager
+    participant UI as React QuotationDetail
+    participant Ctrl as QuotationApprovalController
+    participant Act as TransitionQuotationStatusAction
+    participant DB as PostgreSQL
+
+    Manager->>UI: Approve / Reject (alasan wajib)
+    UI->>Ctrl: PATCH /quotations/{uuid}/approve|reject
+    Ctrl->>Ctrl: Otorisasi (Policy: sales_manager/admin) + validasi transisi
+    Ctrl->>Act: execute(quotation, to, user, notes)
+    Act->>DB: BEGIN
+    Act->>DB: UPDATE quotations (status, approved_by, approved_at | rejection_reason)
+    Act->>DB: INSERT quotation_logs (approved | rejected)
+    Act->>DB: COMMIT
+    Act-->>Ctrl: Quotation
+    Ctrl-->>UI: Redirect + toast
+```
+
+---
+
+## 5. Use Case Diagram (RBAC & Aktor)
 
 ```mermaid
 flowchart LR
-    Sales([Sales Executive])
-    Manager([Sales Manager])
-    Admin([System Admin])
-    Scheduler([System Cron Job])
+    SE([Sales Executive])
+    SM([Sales Manager])
+    AD([System Admin])
+    DIR([Director])
+    FIN([Finance])
+    SA([Sales Admin / Presales])
+    SYS([Scheduler / Cron])
 
-    subgraph QMS["Quotation Management System (MVP)"]
+    subgraph QMS["Quotation Management System"]
         UC1(Kelola Master Pelanggan)
         UC2(Kelola Master Produk & Harga)
         UC3(Buat, Edit & Clone Penawaran)
         UC4(Ajukan Penawaran / Submit)
-        UC5(Approve / Reject Penawaran)
+        UC5(Approve / Reject)
         UC6(Buat Revisi Penawaran)
         UC7(Export PDF Ber-Kop Surat)
-        UC8(Pengaturan Profil & Pajak Perusahaan)
-        UC9(Manajemen User & Role)
-        UC10(Otomatisasi Status Expired)
+        UC8(Update Status Akhir Klien)
+        UC9(Pengaturan Profil Perusahaan & PPN)
+        UC10(Manajemen User & Role)
+        UC11(Otomatisasi Status Expired)
+        UC12(Verifikasi Pajak & HPP)
+        UC13(Pindah Kepemilikan Pelanggan)
     end
 
-    Sales --> UC1
-    Sales --> UC3
-    Sales --> UC4
-    Sales --> UC6
-    Sales --> UC7
+    SE --> UC1
+    SE --> UC3
+    SE --> UC4
+    SE --> UC6
+    SE --> UC7
+    SE --> UC8
 
-    Manager --> UC1
-    Manager --> UC2
-    Manager --> UC3
-    Manager --> UC5
-    Manager --> UC6
-    Manager --> UC7
+    SM --> UC1
+    SM --> UC2
+    SM --> UC3
+    SM --> UC5
+    SM --> UC6
+    SM --> UC7
+    SM --> UC8
+    SM --> UC13
 
-    Admin --> UC1
-    Admin --> UC2
-    Admin --> UC5
-    Admin --> UC7
-    Admin --> UC8
-    Admin --> UC9
+    AD --> UC1
+    AD --> UC2
+    AD --> UC5
+    AD --> UC7
+    AD --> UC9
+    AD --> UC10
+    AD --> UC13
 
-    Scheduler --> UC10
+    DIR --> UC5
+    DIR --> UC7
+    DIR --> UC12
+
+    FIN --> UC7
+    FIN --> UC12
+
+    SA --> UC3
+    SA --> UC4
+    SA --> UC6
+
+    SYS --> UC11
 ```
+
+Catatan RBAC:
+* `sales_executive` hanya melihat data `sales_owner_id` / `created_by` miliknya.
+* `sales_admin` membuat draf atas instruksi sales; `created_by` = dirinya.
+* `cost_price` (HPP) hanya tampil untuk `sales_manager`, `admin`, `director`, `finance`.

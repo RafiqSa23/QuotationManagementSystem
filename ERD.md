@@ -1,6 +1,7 @@
 # Entity Relationship Diagram (ERD)
-**Database Engine:** PostgreSQL 16  
-**Produk:** Enterprise Quotation Management System (QMS)  
+**Database Engine:** PostgreSQL 18
+**Produk:** Enterprise Quotation Management System (QMS)
+**Arsitektur:** Single-company (satu instalasi = satu perusahaan, tanpa `company_id`)
 
 ---
 
@@ -8,24 +9,23 @@
 
 ```mermaid
 erDiagram
-    companies ||--o{ users : "has employees"
-    companies ||--o{ customers : "owns"
-    companies ||--o{ products : "manages"
-    companies ||--o{ quotations : "issues"
-    companies ||--o{ document_sequences : "tracks"
-
     users ||--o{ customers : "manages (sales_owner)"
-    users ||--o{ quotations : "creates (created_by)"
-    users ||--o{ quotations : "approves (approved_by)"
+    users ||--o{ quotations : "creates"
+    users ||--o{ quotations : "approves"
     users ||--o{ quotation_logs : "performs"
+    users ||--o{ model_has_roles : "assigned"
+
+    roles ||--o{ model_has_roles : "granted_to"
+    roles ||--o{ role_has_permissions : "has"
+    permissions ||--o{ role_has_permissions : "assigned_to"
 
     customers ||--o{ quotations : "receives"
     quotations ||--o{ quotation_items : "contains"
     quotations ||--o{ quotation_logs : "records"
     quotations ||--o{ quotations : "revises (root & parent)"
-    products ||--o{ quotation_items : "referenced in"
+    products ||--o{ quotation_items : "referenced_in"
 
-    companies {
+    company_profiles {
         bigint id PK
         varchar name
         varchar code UK
@@ -43,7 +43,6 @@ erDiagram
 
     users {
         bigint id PK
-        bigint company_id FK
         varchar name
         varchar email UK
         varchar password
@@ -52,9 +51,35 @@ erDiagram
         timestamp updated_at
     }
 
+    roles {
+        bigint id PK
+        varchar name UK
+        varchar guard_name
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    permissions {
+        bigint id PK
+        varchar name UK
+        varchar guard_name
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    model_has_roles {
+        bigint role_id FK
+        varchar model_type
+        bigint model_id FK
+    }
+
+    role_has_permissions {
+        bigint permission_id FK
+        bigint role_id FK
+    }
+
     customers {
         bigint id PK
-        bigint company_id FK
         bigint sales_owner_id FK
         varchar company_name
         varchar pic_name
@@ -71,13 +96,13 @@ erDiagram
 
     products {
         bigint id PK
-        bigint company_id FK
-        varchar sku
+        varchar sku UK
         varchar name
         text description
         varchar type
         varchar unit
         numeric base_price
+        numeric cost_price
         boolean is_taxable
         boolean is_active
         timestamp created_at
@@ -87,10 +112,9 @@ erDiagram
 
     document_sequences {
         bigint id PK
-        bigint company_id FK
         varchar prefix
-        int year
-        int month
+        smallint year
+        smallint month
         int last_sequence
         timestamp created_at
         timestamp updated_at
@@ -99,7 +123,6 @@ erDiagram
     quotations {
         bigint id PK
         uuid uuid UK
-        bigint company_id FK
         bigint customer_id FK
         bigint created_by FK
         bigint approved_by FK
@@ -166,10 +189,33 @@ erDiagram
 
 ## 2. Ringkasan Kardinalitas Relasi
 
-* **`companies` $\rightarrow$ `users`, `customers`, `products`, `quotations`, `document_sequences` (`1:N`):** Setiap data terisolasi berdasarkan `company_id` untuk mendukung ekspansi *multi-company* / SaaS.
-* **`users` $\rightarrow$ `customers` (`1:N`):** Satu *Sales Executive* dapat memegang banyak pelanggan (`sales_owner_id`).
-* **`quotations` $\rightarrow$ `quotations` (`Self-Referencing 1:N`):**
-  * `root_quotation_id` menunjuk ke dokumen awal (`Rev 0`) untuk mengelompokkan seluruh rantai revisi dalam satu grup.
-  * `parent_quotation_id` menunjuk ke versi persis sebelumnya untuk melacak silsilah perubahan.
-* **`quotations` $\rightarrow$ `quotation_items` (`1:N`):** Satu penawaran memiliki minimal satu baris item produk/jasa.
-* **`quotations` $\rightarrow$ `quotation_logs` (`1:N`):** Menyimpan jejak audit (*immutable*) setiap perubahan status dokumen.
+* **`company_profiles`:** tabel konfigurasi satu baris (`singleton`). Tidak berelasi ke tabel lain; nilainya disalin ke dokumen saat dibuat.
+* **`users` → `customers` (`1:N`):** satu Sales Executive memegang banyak pelanggan (`sales_owner_id`, `NOT NULL`).
+* **`users` → `quotations` (`1:N`, dua relasi):** `created_by` pembuat dokumen, `approved_by` penyetuju (`NULL` selama belum disetujui).
+* **`users` ↔ `roles` (`N:M`):** melalui `model_has_roles` (tabel bawaan `spatie/laravel-permission`); `roles` ↔ `permissions` melalui `role_has_permissions`.
+* **`customers` → `quotations` (`1:N`):** satu pelanggan menerima banyak penawaran.
+* **`quotations` → `quotations` (`self-referencing 1:N`):**
+  * `root_quotation_id` menunjuk dokumen awal (`Rev 0`) sebagai pengelompok seluruh rantai revisi (`NULL` pada Rev 0).
+  * `parent_quotation_id` menunjuk versi persis sebelumnya (`NULL` pada Rev 0).
+  * Hanya satu baris per rantai dengan `is_latest = true`.
+* **`quotations` → `quotation_items` (`1:N`, minimal 1):** baris item; `product_id` `NULL` untuk item kustom (*snapshot* nama/harga tetap tersimpan).
+* **`products` → `quotation_items` (`1:N`):** `product_id` `NULL ON DELETE SET NULL` agar riwayat tidak rusak saat produk dihapus.
+* **`quotations` → `quotation_logs` (`1:N`):** audit trail *immutable*, `user_id` `NULL` untuk aksi sistem/cron.
+* **`document_sequences`:** penomoran; tidak berelasi FK, unik per `(prefix, year, month)`.
+
+---
+
+## 3. Constraint & Aturan Integritas
+
+| Tabel | Constraint |
+| :--- | :--- |
+| `company_profiles` | tepat satu baris (dijaga seeder + aksi update, bukan insert) |
+| `users` | `email` unik |
+| `customers` | soft delete (`deleted_at`); `sales_owner_id` wajib |
+| `products` | `sku` unik; soft delete; `cost_price` hanya dibaca role tertentu |
+| `document_sequences` | `UNIQUE (prefix, year, month)` |
+| `quotations` | `uuid` unik (ID URL), `quotation_number` unik, `status` ∈ 8 status, `discount_type` ∈ (`percentage`, `fixed`), `revision_number ≥ 0` |
+| `quotation_items` | `discount_type` ∈ (`percentage`, `fixed`), `quantity > 0`, `line_total = (unit_price × quantity) − discount_amount` |
+| `quotation_logs` | append-only; tidak ada update/delete dari aplikasi |
+
+Konvensi umum: `snake_case`, nama tabel jamak, seluruh nilai uang `NUMERIC(19,4)`, timestamp disimpan UTC dan ditampilkan WIB.
