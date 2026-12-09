@@ -142,7 +142,7 @@ Tabel bawaan `spatie/laravel-permission` (jalankan publish migration sebelum mig
 #### 1.7.1 Nilai `status`
 `draft`, `submitted`, `approved`, `rejected`, `sent`, `accepted`, `declined`, `expired`.
 
-Transisi sah (lihat `uml_diagrams.md`): `draft → submitted → approved|rejected`; `rejected → draft` (via revisi); `approved → sent|draft` (revisi); `sent → accepted|declined|expired|draft` (revisi). Status akhir: `accepted`, `declined`, `expired`.
+Transisi sah (lihat `uml.md`): `draft → submitted → approved|rejected`; `rejected → draft` (via revisi); `approved → sent|draft` (revisi); `sent → accepted|declined|expired|draft` (revisi). Status akhir: `accepted`, `declined`, `expired`.
 
 ### 1.8 `quotation_items` (Detail Baris)
 
@@ -224,5 +224,5 @@ CREATE INDEX idx_quotation_logs_quotation ON quotation_logs (quotation_id, creat
 ## 4. Seed Wajib
 
 * 1 baris `company_profiles` (nilai placeholder, diisi Admin lewat UI).
-* 6 role + permission mapping sesuai matriks di `PRD.md`.
+* 6 role + permission mapping sesuai matriks di `prd.md`.
 * 1 user Admin dari `ADMIN_EMAIL` (default `admin@qms.local`) + `ADMIN_PASSWORD` (wajib diisi di `.env`; seeder gagal bila kosong).
