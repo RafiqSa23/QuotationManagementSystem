@@ -46,7 +46,7 @@ vendor/bin/pint --dirty
 composer types:check
 ```
 
-Env wajib: `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `DB_DATABASE=DB_QMS` (koneksi `pgsql`).
+Env wajib: `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `DB_DATABASE=db_qms` (koneksi `pgsql`).
 
 ## Agent skills
 

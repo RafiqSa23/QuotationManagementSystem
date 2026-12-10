@@ -64,7 +64,7 @@ Sebuah instalasi Laravel 13 + Inertia React (TypeScript) untuk satu perusahaan, 
 
 32. Sebagai developer, saya ingin database PostgreSQL terisi skema final (profil perusahaan, user, pelanggan, produk, penomoran, penawaran, item, log, tabel RBAC), supaya irisan berikutnya tidak perlu migrasi ulang besar.
 33. Sebagai developer, saya ingin enum `QuotationStatus` beserta transisi sahnya tersedia, supaya state machine irisan berikutnya punya satu sumber kebenaran.
-34. Sebagai developer, saya ingin timestamp disimpan UTC dan ditampilkan WIB, supaya deploy di cloud tidak menggeser tanggal.
+34. Sebagai developer, saya ingin timestamp disimpan UTC sejak awal, supaya deploy di cloud tidak menggeser tanggal; konversi tampilan ke WIB diterapkan saat fitur dokumen menampilkan tanggal (irisan 3).
 35. Sebagai developer, saya ingin seeder menghasilkan Admin dari `ADMIN_EMAIL`/`ADMIN_PASSWORD`, supaya instalasi baru langsung bisa dipakai.
 36. Sebagai developer, saya ingin seeder gagal cepat bila `ADMIN_PASSWORD` kosong, supaya tidak ada password default yang bocor.
 37. Sebagai developer, saya ingin seluruh route terlindungi middleware status aktif, supaya penonaktifan user berlaku menyeluruh.
@@ -76,8 +76,8 @@ Sebuah instalasi Laravel 13 + Inertia React (TypeScript) untuk satu perusahaan, 
 
 - Laravel 13, Inertia.js, React 19 + TypeScript, Tailwind + shadcn/ui, PostgreSQL 18, Pest.
 - Laravel React starter kit sebagai basis; hapus route, halaman, dan tautan registrasi. Autentikasi lain (login, logout, reset password, verifikasi email, settings) tetap.
-- Database `DB_QMS` (PostgreSQL melipat nama unquoted jadi `db_qms`); `.env` memakai driver `pgsql`.
-- `APP_TIMEZONE=UTC` untuk penyimpanan; tampilan tanggal memakai konversi eksplisit ke Asia/Jakarta, bukan mengubah timezone aplikasi.
+- Database `db_qms` (PostgreSQL melipat nama unquoted); `.env` memakai driver `pgsql`.
+- `APP_TIMEZONE=UTC` untuk penyimpanan; konversi eksplisit ke Asia/Jakarta baru dipakai saat halaman dokumen menampilkan tanggal (irisan 3), bukan dengan mengubah timezone aplikasi.
 
 ### Model domain (mengikuti `GLOSSARY.md`)
 
@@ -142,6 +142,6 @@ Status akhir (`accepted`, `declined`, `expired`) tidak punya transisi keluar kec
 
 ## Further Notes
 
-- Kredensial database (`DB_QMS`, user PostgreSQL + password) diperlukan sebelum migrasi; password diserahkan pemilik mesin, bukan disimpan di repo.
+- Kredensial database (`db_qms`, user PostgreSQL + password) diperlukan sebelum migrasi; password diserahkan pemilik mesin, bukan disimpan di repo.
 - Repo: `https://github.com/RafiqSa23/QuotationManagementSystem`, branch `main`.
 - Scaffold harus dibuat di direktori sementara lalu dipindahkan ke root agar dokumen yang ada tidak tertimpa; riwayat git dipertahankan.
