@@ -15,6 +15,7 @@
 - [x] Pint dan PHPStan lulus pada perubahan yang dibuat
 
 **Catatan penyelesaian:**
+
 - Database fisik: `db_qms` dan `db_qms_test` (PostgreSQL melipat nama unquoted). Test berjalan di PostgreSQL, bukan SQLite.
 - `RegistrationTest` diubah menjadi penegasan 404 untuk GET/POST `/register`.
 - `composer types:check` memakai `--memory-limit=1G` agar PHPStan tidak crash pada batas 128M bawaan.

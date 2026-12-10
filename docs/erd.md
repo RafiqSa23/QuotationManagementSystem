@@ -1,4 +1,5 @@
 # Entity Relationship Diagram (ERD)
+
 **Database Engine:** PostgreSQL 18
 **Produk:** Enterprise Quotation Management System (QMS)
 **Arsitektur:** Single-company (satu instalasi = satu perusahaan, tanpa `company_id`)
@@ -189,33 +190,33 @@ erDiagram
 
 ## 2. Ringkasan Kardinalitas Relasi
 
-* **`company_profiles`:** tabel konfigurasi satu baris (`singleton`). Tidak berelasi ke tabel lain; nilainya disalin ke dokumen saat dibuat.
-* **`users` → `customers` (`1:N`):** satu Sales Executive memegang banyak pelanggan (`sales_owner_id`, `NOT NULL`).
-* **`users` → `quotations` (`1:N`, dua relasi):** `created_by` pembuat dokumen, `approved_by` penyetuju (`NULL` selama belum disetujui).
-* **`users` ↔ `roles` (`N:M`):** melalui `model_has_roles` (tabel bawaan `spatie/laravel-permission`); `roles` ↔ `permissions` melalui `role_has_permissions`.
-* **`customers` → `quotations` (`1:N`):** satu pelanggan menerima banyak penawaran.
-* **`quotations` → `quotations` (`self-referencing 1:N`):**
-  * `root_quotation_id` menunjuk dokumen awal (`Rev 0`) sebagai pengelompok seluruh rantai revisi (`NULL` pada Rev 0).
-  * `parent_quotation_id` menunjuk versi persis sebelumnya (`NULL` pada Rev 0).
-  * Hanya satu baris per rantai dengan `is_latest = true`.
-* **`quotations` → `quotation_items` (`1:N`, minimal 1):** baris item; `product_id` `NULL` untuk item kustom (*snapshot* nama/harga tetap tersimpan).
-* **`products` → `quotation_items` (`1:N`):** `product_id` `NULL ON DELETE SET NULL` agar riwayat tidak rusak saat produk dihapus.
-* **`quotations` → `quotation_logs` (`1:N`):** audit trail *immutable*, `user_id` `NULL` untuk aksi sistem/cron.
-* **`document_sequences`:** penomoran; tidak berelasi FK, unik per `(prefix, year, month)`.
+- **`company_profiles`:** tabel konfigurasi satu baris (`singleton`). Tidak berelasi ke tabel lain; nilainya disalin ke dokumen saat dibuat.
+- **`users` → `customers` (`1:N`):** satu Sales Executive memegang banyak pelanggan (`sales_owner_id`, `NOT NULL`).
+- **`users` → `quotations` (`1:N`, dua relasi):** `created_by` pembuat dokumen, `approved_by` penyetuju (`NULL` selama belum disetujui).
+- **`users` ↔ `roles` (`N:M`):** melalui `model_has_roles` (tabel bawaan `spatie/laravel-permission`); `roles` ↔ `permissions` melalui `role_has_permissions`.
+- **`customers` → `quotations` (`1:N`):** satu pelanggan menerima banyak penawaran.
+- **`quotations` → `quotations` (`self-referencing 1:N`):**
+    - `root_quotation_id` menunjuk dokumen awal (`Rev 0`) sebagai pengelompok seluruh rantai revisi (`NULL` pada Rev 0).
+    - `parent_quotation_id` menunjuk versi persis sebelumnya (`NULL` pada Rev 0).
+    - Hanya satu baris per rantai dengan `is_latest = true`.
+- **`quotations` → `quotation_items` (`1:N`, minimal 1):** baris item; `product_id` `NULL` untuk item kustom (_snapshot_ nama/harga tetap tersimpan).
+- **`products` → `quotation_items` (`1:N`):** `product_id` `NULL ON DELETE SET NULL` agar riwayat tidak rusak saat produk dihapus.
+- **`quotations` → `quotation_logs` (`1:N`):** audit trail _immutable_, `user_id` `NULL` untuk aksi sistem/cron.
+- **`document_sequences`:** penomoran; tidak berelasi FK, unik per `(prefix, year, month)`.
 
 ---
 
 ## 3. Constraint & Aturan Integritas
 
-| Tabel | Constraint |
-| :--- | :--- |
-| `company_profiles` | tepat satu baris (dijaga seeder + aksi update, bukan insert) |
-| `users` | `email` unik |
-| `customers` | soft delete (`deleted_at`); `sales_owner_id` wajib |
-| `products` | `sku` unik; soft delete; `cost_price` hanya dibaca role tertentu |
-| `document_sequences` | `UNIQUE (prefix, year, month)` |
-| `quotations` | `uuid` unik (ID URL), `quotation_number` unik, `status` ∈ 8 status, `discount_type` ∈ (`percentage`, `fixed`), `revision_number ≥ 0` |
-| `quotation_items` | `discount_type` ∈ (`percentage`, `fixed`), `quantity > 0`, `line_total = (unit_price × quantity) − discount_amount` |
-| `quotation_logs` | append-only; tidak ada update/delete dari aplikasi |
+| Tabel                | Constraint                                                                                                                           |
+| :------------------- | :----------------------------------------------------------------------------------------------------------------------------------- |
+| `company_profiles`   | tepat satu baris (dijaga seeder + aksi update, bukan insert)                                                                         |
+| `users`              | `email` unik                                                                                                                         |
+| `customers`          | soft delete (`deleted_at`); `sales_owner_id` wajib                                                                                   |
+| `products`           | `sku` unik; soft delete; `cost_price` hanya dibaca role tertentu                                                                     |
+| `document_sequences` | `UNIQUE (prefix, year, month)`                                                                                                       |
+| `quotations`         | `uuid` unik (ID URL), `quotation_number` unik, `status` ∈ 8 status, `discount_type` ∈ (`percentage`, `fixed`), `revision_number ≥ 0` |
+| `quotation_items`    | `discount_type` ∈ (`percentage`, `fixed`), `quantity > 0`, `line_total = (unit_price × quantity) − discount_amount`                  |
+| `quotation_logs`     | append-only; tidak ada update/delete dari aplikasi                                                                                   |
 
 Konvensi umum: `snake_case`, nama tabel jamak, seluruh nilai uang `NUMERIC(19,4)`, timestamp disimpan UTC dan ditampilkan WIB.

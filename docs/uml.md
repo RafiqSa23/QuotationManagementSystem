@@ -30,9 +30,10 @@ stateDiagram-v2
 ```
 
 Catatan:
-* Revisi hanya boleh dari status `Rejected`, `Approved`, `Sent`, `Expired`; dokumen lama menjadi arsip `is_latest = false`.
-* MVP: satu tingkat approval. Ambang Director (Rp1.000.000.000) masuk fase ADV-01.
-* Setiap transisi menulis `quotation_logs` (pelaku, status asal/tujuan, catatan, IP).
+
+- Revisi hanya boleh dari status `Rejected`, `Approved`, `Sent`, `Expired`; dokumen lama menjadi arsip `is_latest = false`.
+- MVP: satu tingkat approval. Ambang Director (Rp1.000.000.000) masuk fase ADV-01.
+- Setiap transisi menulis `quotation_logs` (pelaku, status asal/tujuan, catatan, IP).
 
 ---
 
@@ -192,6 +193,7 @@ flowchart LR
 ```
 
 Catatan RBAC:
-* `sales_executive` hanya melihat data `sales_owner_id` / `created_by` miliknya.
-* `sales_admin` membuat draf atas instruksi sales; `created_by` = dirinya.
-* `cost_price` (HPP) hanya tampil untuk `sales_manager`, `admin`, `director`, `finance`.
+
+- `sales_executive` hanya melihat data `sales_owner_id` / `created_by` miliknya.
+- `sales_admin` membuat draf atas instruksi sales; `created_by` = dirinya.
+- `cost_price` (HPP) hanya tampil untuk `sales_manager`, `admin`, `director`, `finance`.
