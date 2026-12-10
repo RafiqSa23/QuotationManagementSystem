@@ -22,3 +22,4 @@
 - `DatabaseSeeder` tidak lagi membuat user `test@example.com`; Admin dari `ADMIN_EMAIL` menyusul di tiket role/user.
 - `vp check` menemukan format markdown docs yang belum rapi; seluruh `docs/*.md` diformat ulang (perubahan kosmetik) agar `npm run check` hijau.
 - CI `tests` diberi service `postgres:18`, `env DB_*`, dan step pembuatan `db_qms_test` supaya `composer setup` tidak lagi gagal koneksi.
+- `tests/Feature/DomainSchemaTest.php` menembak model/constraint langsung (belum ada endpoint HTTP). Pengecualian seam ini dicatat karena spec hanya mengizinkan pengecualian unit test transisi.

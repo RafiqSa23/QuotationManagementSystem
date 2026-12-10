@@ -28,8 +28,8 @@ class QuotationFactory extends Factory
             'parent_quotation_id' => null,
             'quotation_number' => sprintf(
                 'QT/%s/%s/%04d',
-                now()->format('Y'),
-                now()->format('m'),
+                now()->timezone('Asia/Jakarta')->format('Y'),
+                now()->timezone('Asia/Jakarta')->format('m'),
                 fake()->unique()->numberBetween(1, 9999),
             ),
             'revision_number' => 0,

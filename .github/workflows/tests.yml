@@ -32,7 +32,6 @@ jobs:
       DB_CONNECTION: pgsql
       DB_HOST: 127.0.0.1
       DB_PORT: 5432
-      DB_DATABASE: db_qms
       DB_USERNAME: postgres
       DB_PASSWORD: postgres
 
@@ -59,6 +58,8 @@ jobs:
 
       - name: Setup Application
         run: composer setup
+        env:
+          DB_DATABASE: db_qms
 
       - name: Run CI Checks
         run: composer ci:check
