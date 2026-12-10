@@ -15,6 +15,7 @@
 - [x] Satu baris `company_profiles` ter-seed dengan nilai placeholder
 
 **Catatan penyelesaian:**
+
 - Nama indeks dan indeks parsial dibuat lewat `DB::statement` karena `Blueprint` tidak mendukung `DESC` maupun `WHERE`.
 - `expired` tetap punya satu transisi keluar (`→ draft`) sesuai spec; status akhir murni hanya `accepted` dan `declined`.
 - `QuotationLog` memakai `UPDATED_AT = null` karena tabel hanya punya `created_at`.
