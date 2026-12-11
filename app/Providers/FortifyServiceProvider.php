@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Actions\Fortify\ResetUserPassword;
+use App\Http\Middleware\EnsureUserIsActive;
 use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -15,6 +16,8 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
+use Laravel\Passkeys\Contracts\PasskeyUser;
+use Laravel\Passkeys\Passkeys;
 
 class FortifyServiceProvider extends ServiceProvider
 {
@@ -43,7 +46,11 @@ class FortifyServiceProvider extends ServiceProvider
     {
         Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
 
-        Fortify::$authenticateUsingCallback = function (Request $request): ?User {
+        Passkeys::authorizeLoginUsing(
+            fn (Request $request, PasskeyUser $user): bool => $user instanceof User && $user->is_active,
+        );
+
+        Fortify::authenticateUsing(function (Request $request): ?User {
             $user = User::where(
                 Fortify::username(),
                 $request->input(Fortify::username()),
@@ -55,12 +62,16 @@ class FortifyServiceProvider extends ServiceProvider
 
             if (! $user->is_active) {
                 throw ValidationException::withMessages([
-                    Fortify::username() => ['Akun Anda dinonaktifkan. Silakan hubungi administrator.'],
+                    Fortify::username() => [EnsureUserIsActive::INACTIVE_MESSAGE],
                 ]);
             }
 
+            if (Hash::needsRehash($user->password)) {
+                $user->forceFill(['password' => Hash::make((string) $request->input('password'))])->save();
+            }
+
             return $user;
-        };
+        });
     }
 
     /**

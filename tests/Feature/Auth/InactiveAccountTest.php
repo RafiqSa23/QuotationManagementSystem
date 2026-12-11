@@ -1,6 +1,9 @@
 <?php
 
+use App\Http\Middleware\EnsureUserIsActive;
 use App\Models\User;
+use Laravel\Passkeys\Passkey;
+use Laravel\Passkeys\Passkeys;
 
 test('inactive users cannot log in and see a deactivated account message', function () {
     $user = User::factory()->create([
@@ -15,7 +18,7 @@ test('inactive users cannot log in and see a deactivated account message', funct
 
     $this->assertGuest();
     $response->assertSessionHasErrors([
-        'email' => 'Akun Anda dinonaktifkan. Silakan hubungi administrator.',
+        'email' => EnsureUserIsActive::INACTIVE_MESSAGE,
     ]);
 });
 
@@ -44,7 +47,18 @@ test('a user deactivated mid-session is logged out on the next request', functio
 
     $this->get(route('dashboard'))
         ->assertRedirect(route('login'))
-        ->assertSessionHasErrors('email');
+        ->assertSessionHasErrors([
+            'email' => EnsureUserIsActive::INACTIVE_MESSAGE,
+        ]);
 
     $this->assertGuest();
+});
+
+test('inactive users cannot log in with a passkey', function () {
+    $user = User::factory()->create(['is_active' => false]);
+
+    $passkey = new Passkey;
+    $passkey->setRelation('user', $user);
+
+    expect(Passkeys::allowsLogin(request(), $passkey))->toBeFalse();
 });

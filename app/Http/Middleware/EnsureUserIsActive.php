@@ -10,6 +10,8 @@ use Illuminate\Support\Facades\Auth;
 
 class EnsureUserIsActive
 {
+    public const INACTIVE_MESSAGE = 'Akun Anda dinonaktifkan. Silakan hubungi administrator.';
+
     /**
      * Handle an incoming request.
      *
@@ -29,7 +31,7 @@ class EnsureUserIsActive
 
             return redirect()->route('login')
                 ->withErrors([
-                    'email' => 'Akun Anda dinonaktifkan. Silakan hubungi administrator.',
+                    'email' => self::INACTIVE_MESSAGE,
                 ]);
         }
 
