@@ -15,15 +15,8 @@ import {
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
 import { index as usersIndex } from '@/routes/users';
+import companyProfile from '@/routes/company-profile';
 import type { Auth, NavItem } from '@/types';
-
-const mainNavItems: NavItem[] = [
-    {
-        title: 'Dashboard',
-        href: dashboard(),
-        icon: LayoutGrid,
-    },
-];
 
 const footerNavItems: NavItem[] = [
     {
@@ -38,11 +31,32 @@ const footerNavItems: NavItem[] = [
     },
 ];
 
+const mainNavItems: NavItem[] = [
+    {
+        title: 'Dashboard',
+        href: dashboard(),
+        icon: LayoutGrid,
+    },
+    {
+        title: 'Users',
+        href: usersIndex(),
+        icon: Users,
+    },
+];
+
+const companyNavItems: NavItem[] = [
+    {
+        title: 'Profil Perusahaan',
+        href: companyProfile.edit(),
+        icon: LayoutGrid,
+    },
+];
+
 export function AppSidebar() {
     const { auth } = usePage<{ auth: Auth }>().props;
 
     const navItems: NavItem[] = auth.canManageUsers
-        ? [...mainNavItems, { title: 'Users', href: usersIndex(), icon: Users }]
+        ? [...mainNavItems, ...companyNavItems]
         : mainNavItems;
 
     return (
