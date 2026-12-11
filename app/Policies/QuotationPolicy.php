@@ -13,7 +13,12 @@ class QuotationPolicy
      */
     public function view(User $user, Quotation $quotation): bool
     {
-        return $this->canAccessQuotation($user, $quotation);
+        if ($user->hasPermissionTo('quotations.view.all')) {
+            return true;
+        }
+
+        return $user->hasPermissionTo('quotations.view.own')
+            && $quotation->created_by === $user->id;
     }
 
     /**
@@ -21,81 +26,78 @@ class QuotationPolicy
      */
     public function create(User $user): bool
     {
-        return $user->hasAnyRole([
-            'sales_executive', 'sales_manager', 'admin', 'director', 'finance', 'sales_admin',
-        ]);
+        return $user->hasAnyPermission(['quotations.manage.own', 'quotations.manage.all']);
     }
 
     /**
-     * Determine if the user can update the quotation.
+     * Determine if the user can edit the quotation draft.
      */
     public function update(User $user, Quotation $quotation): bool
     {
-        return $this->canAccessQuotation($user, $quotation);
+        return $quotation->status === QuotationStatus::Draft
+            && $this->ownsOrManagesAll($user, $quotation)
+            && $user->hasAnyPermission(['quotations.manage.own', 'quotations.manage.all']);
     }
 
     /**
-     * Determine if the user can submit the quotation.
+     * Determine if the user can submit the quotation to a manager.
      */
     public function submit(User $user, Quotation $quotation): bool
     {
-        return $user->hasRole('sales_executive') ||
-            ($user->hasRole('sales_manager') && $quotation->status === QuotationStatus::Draft);
+        return $quotation->status === QuotationStatus::Draft
+            && $user->hasPermissionTo('quotations.submit')
+            && $this->ownsOrManagesAll($user, $quotation);
     }
 
     /**
-     * Determine if the user can approve the quotation.
+     * Determine if the user can approve the quotation (single-tier MVP).
      */
     public function approve(User $user, Quotation $quotation): bool
     {
-        return $user->hasAnyRole(['sales_manager', 'admin', 'director']) &&
-            $quotation->status === QuotationStatus::Submitted;
+        return $quotation->status === QuotationStatus::Submitted
+            && $user->hasPermissionTo('quotations.approve');
     }
 
     /**
-     * Determine if the user can revise the quotation.
+     * Determine if the user can create a revision of the quotation.
      */
     public function revise(User $user, Quotation $quotation): bool
     {
-        return $user->hasAnyRole(['sales_executive', 'sales_manager']) &&
-            in_array($quotation->status, [
-                QuotationStatus::Rejected,
-                QuotationStatus::Approved,
-                QuotationStatus::Sent,
-                QuotationStatus::Expired,
-            ], true);
+        return in_array($quotation->status, [
+            QuotationStatus::Rejected,
+            QuotationStatus::Approved,
+            QuotationStatus::Sent,
+            QuotationStatus::Expired,
+        ], true)
+            && $user->hasPermissionTo('quotations.revise')
+            && $this->ownsOrManagesAll($user, $quotation);
     }
 
     /**
-     * Determine if the user can close the quotation.
+     * Determine if the user can export the quotation to PDF.
+     */
+    public function export(User $user, Quotation $quotation): bool
+    {
+        return $user->hasPermissionTo('quotations.export')
+            && $this->ownsOrManagesAll($user, $quotation);
+    }
+
+    /**
+     * Determine if the user can mark the quotation as accepted or declined.
      */
     public function close(User $user, Quotation $quotation): bool
     {
-        return $user->hasAnyRole(['admin', 'director']) &&
-            $quotation->status !== QuotationStatus::Draft;
+        return $quotation->status !== QuotationStatus::Draft
+            && $user->hasPermissionTo('quotations.close')
+            && $this->ownsOrManagesAll($user, $quotation);
     }
 
     /**
-     * Check if user can access the quotation based on role ownership.
+     * Whether the user owns the quotation or may manage every quotation.
      */
-    protected function canAccessQuotation(User $user, Quotation $quotation): bool
+    protected function ownsOrManagesAll(User $user, Quotation $quotation): bool
     {
-        // Sales Executive can only view quotations they created.
-        if ($user->hasRole('sales_executive')) {
-            return $quotation->created_by === $user->id;
-        }
-
-        // Sales Manager, Admin, Director, Finance can view all.
-        if ($user->hasAnyRole(['sales_manager', 'admin', 'director', 'finance'])) {
-            return true;
-        }
-
-        // Sales Admin can only view drafts they created.
-        if ($user->hasRole('sales_admin')) {
-            return $quotation->status === QuotationStatus::Draft &&
-                $quotation->created_by === $user->id;
-        }
-
-        return false;
+        return $user->hasPermissionTo('quotations.manage.all')
+            || $quotation->created_by === $user->id;
     }
 }

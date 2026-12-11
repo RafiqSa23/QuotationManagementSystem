@@ -11,9 +11,9 @@
 - `RolePermissionSeeder` membuat 6 role kanonik dan permission granular memakai nama exact (mis. `customers.view.own`), lalu `syncPermissions()` per role sesuai matriks PRD. Sebelumnya nama permission meleset (mis. `customers.view_own`) sehingga tak ada yang ter-assign; diperbaiki.
 - `DatabaseSeeder::createAdmin()` membaca `config('app.admin.*')` (dari `ADMIN_EMAIL`/`ADMIN_PASSWORD`), membuat admin via `firstOrCreate()`, dan memberinya role `admin`. Jika `ADMIN_PASSWORD` kosong, seeding berhenti dengan `RuntimeException` pesan jelas.
 - `User` memakai trait `Spatie\Permission\Traits\HasRoles`; `assignRole()` di-override untuk menolak penugasan role kedua (`InvalidArgumentException`), menegakkan satu role per user di server.
-- `CustomerPolicy` & `QuotationPolicy` memakai `hasRole()`/`hasAnyRole()` (bukan kolom `model_has_roles.role_name` yang tidak ada, yang sebelumnya akan error SQL). Aturan kepemilikan: SE hanya miliknya, SM/Admin seluruhnya, Director/Finance baca semua, Sales Admin hanya draf miliknya.
-- `Product::canViewCostPrice(User)` mengembalikan true hanya untuk `sales_manager`, `admin`, `director`, `finance`.
-- `pint --dirty` & `composer types:check` hijau; 84 Pest tests lulus (12 test baru di `tests/Feature/Authorization/`).
+- `CustomerPolicy` & `QuotationPolicy` memakai permission granular (`hasPermissionTo`, `hasAnyPermission`) yang bersumber dari `RolePermissionSeeder`, bukan cek role tersebar — selaras matriks PRD §2.2. Aturan kepemilikan: SE hanya miliknya, SM/Admin seluruhnya, Director/Finance baca semua, Sales Admin hanya draf miliknya; Director/Finance tidak mengubah/menghapus. Approve satu tingkat (SM/Admin) sesuai MVP.
+- `Product::canViewCostPrice(User)` mengembalikan true hanya bila user punya permission `products.view_cost` (SM, Admin, Director, Finance).
+- `pint --dirty` & `composer types:check` hijau; 85 Pest tests lulus (13 test otorisasi di `tests/Feature/Authorization/`).
 
 - [x] Seeder idempoten membuat 6 role: `sales_executive`, `sales_manager`, `admin`, `director`, `finance`, `sales_admin`
 - [x] Permission granular sesuai spec terdaftar dan terpetakan ke setiap role persis seperti matriks PRD

@@ -12,7 +12,12 @@ class CustomerPolicy
      */
     public function view(User $user, Customer $customer): bool
     {
-        return $this->canAccessCustomer($user, $customer);
+        if ($user->hasPermissionTo('customers.view.all')) {
+            return true;
+        }
+
+        return $user->hasPermissionTo('customers.view.own')
+            && $customer->sales_owner_id === $user->id;
     }
 
     /**
@@ -20,7 +25,7 @@ class CustomerPolicy
      */
     public function create(User $user): bool
     {
-        return $user->hasAnyRole(['sales_manager', 'admin', 'director', 'finance']);
+        return $user->hasAnyPermission(['customers.manage.own', 'customers.manage.all']);
     }
 
     /**
@@ -28,7 +33,12 @@ class CustomerPolicy
      */
     public function update(User $user, Customer $customer): bool
     {
-        return $this->canAccessCustomer($user, $customer);
+        if ($user->hasPermissionTo('customers.manage.all')) {
+            return true;
+        }
+
+        return $user->hasPermissionTo('customers.manage.own')
+            && $customer->sales_owner_id === $user->id;
     }
 
     /**
@@ -36,20 +46,14 @@ class CustomerPolicy
      */
     public function delete(User $user, Customer $customer): bool
     {
-        return $user->hasAnyRole(['admin', 'director']);
+        return $this->update($user, $customer);
     }
 
     /**
-     * Check if user can access customer based on role.
+     * Determine if the user can transfer customer ownership.
      */
-    protected function canAccessCustomer(User $user, Customer $customer): bool
+    public function transfer(User $user): bool
     {
-        // Sales Executive can only view their own customers.
-        if ($user->hasRole('sales_executive')) {
-            return $customer->sales_owner_id === $user->id;
-        }
-
-        // Sales Manager, Admin, Director, Finance, and Sales Admin can view all.
-        return $user->hasAnyRole(['sales_manager', 'admin', 'director', 'finance', 'sales_admin']);
+        return $user->hasPermissionTo('customers.transfer');
     }
 }

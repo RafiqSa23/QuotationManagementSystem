@@ -17,20 +17,20 @@ class RolePermissionSeeder extends Seeder
      */
     protected array $rolePermissions = [
         'sales_executive' => [
-            'customers.view.own',
+            'customers.view.own', 'customers.manage.own',
             'products.view',
             'quotations.view.own', 'quotations.manage.own', 'quotations.submit',
-            'quotations.revise', 'quotations.export',
+            'quotations.revise', 'quotations.export', 'quotations.close',
         ],
         'sales_manager' => [
-            'customers.view.all', 'customers.manage', 'customers.transfer',
+            'customers.view.all', 'customers.manage.all', 'customers.transfer',
             'products.view', 'products.manage', 'products.view_cost',
             'quotations.view.all', 'quotations.manage.all', 'quotations.submit',
-            'quotations.approve', 'quotations.revise', 'quotations.export',
+            'quotations.approve', 'quotations.revise', 'quotations.export', 'quotations.close',
             'logs.view',
         ],
         'admin' => [
-            'customers.view.all', 'customers.manage', 'customers.transfer',
+            'customers.view.all', 'customers.manage.all', 'customers.transfer',
             'products.view', 'products.manage', 'products.view_cost',
             'quotations.view.all', 'quotations.manage.all', 'quotations.submit',
             'quotations.approve', 'quotations.revise', 'quotations.export', 'quotations.close',
@@ -39,7 +39,7 @@ class RolePermissionSeeder extends Seeder
         'director' => [
             'customers.view.all',
             'products.view', 'products.view_cost',
-            'quotations.view.all', 'quotations.approve', 'quotations.export',
+            'quotations.view.all', 'quotations.export',
             'logs.view',
         ],
         'finance' => [
@@ -52,7 +52,7 @@ class RolePermissionSeeder extends Seeder
             'customers.view.all',
             'products.view',
             'quotations.view.own', 'quotations.manage.own', 'quotations.submit',
-            'quotations.revise',
+            'quotations.revise', 'quotations.export',
         ],
     ];
 

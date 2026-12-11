@@ -60,10 +60,10 @@ class Product extends Model
     }
 
     /**
-     * Only sales manager, admin, director, and finance may read cost_price.
+     * Only users granted products.view_cost may read cost_price.
      */
     public function canViewCostPrice(User $user): bool
     {
-        return $user->hasAnyRole(['sales_manager', 'admin', 'director', 'finance']);
+        return $user->hasPermissionTo('products.view_cost');
     }
 }
