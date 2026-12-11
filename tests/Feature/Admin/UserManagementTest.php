@@ -129,6 +129,48 @@ test('an admin can be deactivated while another active admin remains', function 
     expect($other->refresh()->is_active)->toBeFalse();
 });
 
+test('the last active admin cannot be demoted to another role', function () {
+    $this->actingAs($this->admin)
+        ->patch(route('users.update', $this->admin), [
+            'name' => $this->admin->name,
+            'email' => $this->admin->email,
+            'role' => 'finance',
+        ])
+        ->assertSessionHasErrors(['role' => 'You cannot remove the last active Admin.']);
+
+    expect($this->admin->refresh()->hasRole('admin'))->toBeTrue();
+});
+
+test('an admin can be demoted while another active admin remains', function () {
+    $other = User::factory()->create();
+    $other->assignRole('admin');
+
+    $this->actingAs($this->admin)
+        ->patch(route('users.update', $other), [
+            'name' => $other->name,
+            'email' => $other->email,
+            'role' => 'finance',
+        ])
+        ->assertSessionHasNoErrors();
+
+    expect($other->refresh()->hasRole('finance'))->toBeTrue();
+});
+
+test('changing a user email keeps the account verified', function () {
+    $user = User::factory()->create(['email_verified_at' => now()]);
+    $user->assignRole('sales_executive');
+
+    $this->actingAs($this->admin)
+        ->patch(route('users.update', $user), [
+            'name' => $user->name,
+            'email' => 'updated@qms.test',
+            'role' => 'sales_executive',
+        ])
+        ->assertSessionHasNoErrors();
+
+    expect($user->refresh()->email_verified_at)->not->toBeNull();
+});
+
 test('non-admin users are forbidden from every management route', function () {
     $member = User::factory()->create();
     $member->assignRole('sales_manager');

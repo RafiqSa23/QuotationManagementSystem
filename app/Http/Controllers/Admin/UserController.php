@@ -2,12 +2,12 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Concerns\PasswordValidationRules;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -15,6 +15,8 @@ use Spatie\Permission\Models\Role;
 
 class UserController extends Controller
 {
+    use PasswordValidationRules;
+
     /**
      * List every user with role and active status.
      */
@@ -38,10 +40,8 @@ class UserController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', Rule::unique(User::class)],
-            'password' => ['required', 'string', Password::default(), 'confirmed'],
-            'role' => ['required', 'string', Rule::exists('roles', 'name')],
+            ...$this->profileRules(),
+            'password' => $this->passwordRules(),
         ]);
 
         $user = User::create([
@@ -54,9 +54,7 @@ class UserController extends Controller
 
         $user->assignRole($data['role']);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('User created.')]);
-
-        return to_route('users.index');
+        return $this->back(__('User created.'));
     }
 
     /**
@@ -64,24 +62,19 @@ class UserController extends Controller
      */
     public function update(Request $request, User $user): RedirectResponse
     {
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', Rule::unique(User::class)->ignore($user->id)],
-            'role' => ['required', 'string', Rule::exists('roles', 'name')],
-        ]);
+        $data = $request->validate($this->profileRules($user));
 
-        $user->fill(['name' => $data['name'], 'email' => $data['email']]);
-
-        if ($user->isDirty('email')) {
-            $user->email_verified_at = null;
+        if ($user->is_active && $user->hasRole('admin') && $data['role'] !== 'admin'
+            && $this->activeAdminCount() <= 1) {
+            throw ValidationException::withMessages([
+                'role' => __('You cannot remove the last active Admin.'),
+            ]);
         }
 
-        $user->save();
+        $user->update(['name' => $data['name'], 'email' => $data['email']]);
         $user->syncRoles([$data['role']]);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('User updated.')]);
-
-        return to_route('users.index');
+        return $this->back(__('User updated.'));
     }
 
     /**
@@ -113,12 +106,9 @@ class UserController extends Controller
 
         $user->update(['is_active' => $activate]);
 
-        Inertia::flash('toast', [
-            'type' => 'success',
-            'message' => $activate ? __('User activated.') : __('User deactivated.'),
-        ]);
-
-        return to_route('users.index');
+        return $this->back(
+            $activate ? __('User activated.') : __('User deactivated.'),
+        );
     }
 
     /**
@@ -127,12 +117,34 @@ class UserController extends Controller
     public function resetPassword(Request $request, User $user): RedirectResponse
     {
         $data = $request->validate([
-            'password' => ['required', 'string', Password::default(), 'confirmed'],
+            'password' => $this->passwordRules(),
         ]);
 
         $user->update(['password' => $data['password']]);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Password reset.')]);
+        return $this->back(__('Password reset.'));
+    }
+
+    /**
+     * Validation rules for name, unique email, and role.
+     *
+     * @return array<string, mixed>
+     */
+    protected function profileRules(?User $user = null): array
+    {
+        return [
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'string', 'email', 'max:255', Rule::unique(User::class)->ignore($user?->id)],
+            'role' => ['required', 'string', Rule::exists('roles', 'name')],
+        ];
+    }
+
+    /**
+     * Flash a success message and return to the user list.
+     */
+    protected function back(string $message): RedirectResponse
+    {
+        Inertia::flash('toast', ['type' => 'success', 'message' => $message]);
 
         return to_route('users.index');
     }
