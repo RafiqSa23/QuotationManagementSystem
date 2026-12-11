@@ -123,4 +123,19 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Default Admin Account
+    |--------------------------------------------------------------------------
+    |
+    | Credentials used by DatabaseSeeder to create the initial admin account.
+    | Seeding halts with a clear error when the password is not provided.
+    |
+    */
+
+    'admin' => [
+        'email' => env('ADMIN_EMAIL', 'admin@qms.local'),
+        'password' => env('ADMIN_PASSWORD'),
+    ],
+
 ];

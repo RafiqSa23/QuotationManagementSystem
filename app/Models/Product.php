@@ -58,4 +58,12 @@ class Product extends Model
     {
         return $this->hasMany(QuotationItem::class);
     }
+
+    /**
+     * Only sales manager, admin, director, and finance may read cost_price.
+     */
+    public function canViewCostPrice(User $user): bool
+    {
+        return $user->hasAnyRole(['sales_manager', 'admin', 'director', 'finance']);
+    }
 }

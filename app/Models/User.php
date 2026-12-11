@@ -13,6 +13,8 @@ use Illuminate\Support\Carbon;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
+use Spatie\Permission\Contracts\Role as RoleContract;
+use Spatie\Permission\Traits\HasRoles;
 
 /**
  * @property int $id
@@ -33,7 +35,31 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+    use HasFactory, HasRoles, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable {
+        assignRole as protected spatieAssignRole;
+    }
+
+    /**
+     * Assign a role while enforcing one role per user.
+     *
+     * @param  mixed  ...$roles
+     */
+    public function assignRole(...$roles): static
+    {
+        $incoming = collect($roles)
+            ->flatten()
+            ->map(fn ($role) => $role instanceof RoleContract ? $role->name : $role)
+            ->filter(fn ($role) => is_string($role) && $role !== '')
+            ->unique();
+
+        $existing = $this->exists ? $this->getRoleNames() : collect();
+
+        if ($existing->merge($incoming)->unique()->count() > 1) {
+            throw new \InvalidArgumentException('Satu user hanya boleh memiliki satu role.');
+        }
+
+        return $this->spatieAssignRole(...$roles);
+    }
 
     /**
      * Get the attributes that should be cast.
