@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Settings\CompanyProfileController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
 use Illuminate\Auth\Middleware\RequirePassword;
@@ -25,7 +26,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::inertia('settings/appearance', 'settings/appearance')->name('appearance.edit');
 
-    Route::inertia('settings/company-profile', 'settings/company-profile')->name('company-profile.edit');
+    Route::middleware('admin')->group(function () {
+        Route::get('settings/company-profile', [CompanyProfileController::class, 'edit'])->name('company-profile.edit');
+        Route::patch('settings/company-profile', [CompanyProfileController::class, 'update'])->name('company-profile.update');
+        Route::delete('settings/company-profile', [CompanyProfileController::class, 'destroy'])->name('company-profile.destroy');
+    });
 });
 
 Route::get('.well-known/passkey-endpoints', function () {

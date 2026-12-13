@@ -12,7 +12,7 @@
 - `vendor/bin/pint --dirty` lulus; `composer types:check` (PHPStan) 0 error; `npm run types:check` (tsc) 0 error; `npm run check` format + lint lulus.
 - Dokumen sudah sesuai implementasi: 6 role kanonik, permission sesuai matriks PRD, single-company tanpa `companies`/`company_id`, profil perusahaan satu baris di `company_profiles`. Checklist Fase 1 di `docs/prd.md` ditandai selesai; Fase 2 tetap terbuka karena pelanggan/produk belum dibuat.
 - `README.md` root ditambahkan: prasyarat, env wajib (`DB_*`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`), `php artisan migrate --seed`, `composer dev`/`npm run dev`, dan perintah verifikasi. `.env.example` kini memuat `ADMIN_EMAIL`/`ADMIN_PASSWORD`.
-- **Limit yang diketahui (sengaja belum diperbaiki):** halaman `settings/company-profile` gagal render karena `profile.address` dibaca saat props `profile` `undefined` (`resources/js/pages/settings/company-profile.tsx:91`). Perbaikan yang disarankan: arahkan route ke `CompanyProfileController@edit` (bukan `Route::inertia`) dan/atau pakai `profile?.address ?? ''`. Belum ada feature test HTTP untuk tiket 06 (simpan sukses, validasi tarif, unggah/hapus logo, non-Admin 403).
+- **Limit yang diketahui:** halaman `settings/company-profile` dulu gagal render karena `profile.address` dibaca saat props `profile` `undefined`; sudah diperbaiki dengan mengarahkan route ke `CompanyProfileController` (GET/PATCH/DELETE, middleware `admin`) plus nilai default `{}` di halaman. Sisa limit: unggah/hapus logo belum diimplementasikan dan belum ada feature test HTTP untuk logo.
 
 - [x] Seluruh test lulus pada database PostgreSQL
 - [x] Pint dan PHPStan lulus tanpa error baru

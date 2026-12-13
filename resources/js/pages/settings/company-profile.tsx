@@ -19,7 +19,7 @@ type PageProps = {
 };
 
 export default function CompanyProfile({ _auth }: { _auth: Auth }) {
-    const { profile } = usePage<PageProps>().props;
+    const { profile = {} } = usePage<PageProps>().props;
 
     return (
         <>
