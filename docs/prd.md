@@ -182,7 +182,7 @@ discount_amount (global) = (percentage) subtotal × discount_value / 100
 ## 6. Implementation Checklist (TODO)
 
 - [x] Dokumen: PRD, ERD, skema DB, UML, glosarium (single-company, Laravel 13, PostgreSQL 18)
-- [ ] **Fase 1:** Scaffold Laravel 13 React starter kit, PostgreSQL 18 (`DB_QMS`), Spatie RBAC, migrasi, seeder admin + 6 role, middleware `is_active`, register dimatikan
+- [x] **Fase 1:** Scaffold Laravel 13 React starter kit, PostgreSQL 18 (`DB_QMS`), Spatie RBAC, migrasi, seeder admin + 6 role, middleware `is_active`, register dimatikan
 - [ ] **Fase 2:** Profil perusahaan, CRUD master pelanggan, CRUD master produk/jasa
 - [ ] **Fase 3:** `QuotationCalculatorService` (BCMath + alokasi diskon proporsional), `DocumentNumberGenerator` (`FOR UPDATE`), UI _Quotation Builder_
 - [ ] **Fase 4:** State machine `QuotationStatus`, approval/reject, revisi (`-RevN`), scheduler `Expired`
