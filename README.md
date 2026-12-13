@@ -45,7 +45,13 @@ Dokumen acuan: `AGENTS.md`, `docs/`, `GLOSSARY.md`.
 
     Reset penuh bila perlu: `php artisan migrate:fresh --seed`.
 
-4. Jalankan:
+4. Tautkan storage untuk logo perusahaan (diunggah ke disk `public`):
+
+    ```bash
+    php artisan storage:link
+    ```
+
+5. Jalankan:
 
     ```bash
     composer dev     # php artisan dev: serve + queue + vite

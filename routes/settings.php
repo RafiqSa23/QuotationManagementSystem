@@ -29,6 +29,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::middleware('admin')->group(function () {
         Route::get('settings/company-profile', [CompanyProfileController::class, 'edit'])->name('company-profile.edit');
         Route::patch('settings/company-profile', [CompanyProfileController::class, 'update'])->name('company-profile.update');
+        Route::delete('settings/company-profile/logo', [CompanyProfileController::class, 'destroyLogo'])->name('company-profile.logo.destroy');
         Route::delete('settings/company-profile', [CompanyProfileController::class, 'destroy'])->name('company-profile.destroy');
     });
 });

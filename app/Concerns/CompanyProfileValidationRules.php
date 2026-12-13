@@ -24,7 +24,7 @@ trait CompanyProfileValidationRules
             'address' => ['required', 'string'],
             'phone' => ['required', 'string', 'max:30'],
             'email' => ['required', 'string', 'email', 'max:150', Rule::unique('company_profiles')->ignore($profileId)],
-            'logo_path' => ['nullable', 'string', 'max:255'],
+            'logo' => ['nullable', 'image', 'max:2048'],
             'bank_account_info' => ['nullable', 'string'],
             'default_terms' => ['nullable', 'string'],
             'default_tax_rate' => ['required', 'numeric', 'between:0,100', new TaxRate],

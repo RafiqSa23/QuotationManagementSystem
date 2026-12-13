@@ -1,17 +1,11 @@
-import { Form, Head, usePage } from '@inertiajs/react';
+import { Form, Head, router, usePage } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { Auth } from '@/types';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
 import InputError from '@/components/input-error';
 import { edit as editCompanyProfile } from '@/routes/company-profile';
+import companyLogo from '@/routes/company-profile/logo';
 
 type PageProps = {
     auth: Auth;
@@ -128,12 +122,12 @@ export default function CompanyProfile({ _auth }: { _auth: Auth }) {
                             </div>
 
                             <div className="grid gap-2">
-                                <Label htmlFor="logo_path">Logo</Label>
+                                <Label htmlFor="logo">Logo</Label>
                                 <div className="flex items-center gap-2">
-                                    {profile.logo_path ? (
+                                    {profile.logo_url ? (
                                         <>
                                             <img
-                                                src={profile.logo_path}
+                                                src={profile.logo_url}
                                                 alt="Logo perusahaan"
                                                 className="h-12 w-auto rounded-md"
                                             />
@@ -142,11 +136,20 @@ export default function CompanyProfile({ _auth }: { _auth: Auth }) {
                                                 size="sm"
                                                 variant="outline"
                                                 className="px-2 py-1 text-sm text-red-600"
-                                                onClick={() =>
-                                                    window.confirm(
-                                                        'Hapus logo?',
-                                                    )
-                                                }
+                                                onClick={() => {
+                                                    if (
+                                                        window.confirm(
+                                                            'Hapus logo?',
+                                                        )
+                                                    ) {
+                                                        router.delete(
+                                                            companyLogo.destroy.url(),
+                                                            {
+                                                                preserveScroll: true,
+                                                            },
+                                                        );
+                                                    }
+                                                }}
                                             >
                                                 Hapus
                                             </Button>
@@ -157,7 +160,14 @@ export default function CompanyProfile({ _auth }: { _auth: Auth }) {
                                         </span>
                                     )}
                                 </div>
-                                <InputError message={errors.logo_path} />
+                                <Input
+                                    id="logo"
+                                    type="file"
+                                    name="logo"
+                                    accept="image/*"
+                                    className="mt-1 block w-full"
+                                />
+                                <InputError message={errors.logo} />
                             </div>
 
                             <div className="grid gap-2">
@@ -196,27 +206,22 @@ export default function CompanyProfile({ _auth }: { _auth: Auth }) {
                                 <Label htmlFor="default_tax_rate">
                                     Tarif PPN default (%)
                                 </Label>
-                                <Select
-                                    defaultValue={
-                                        profile.default_tax_rate || '11'
-                                    }
+                                <select
+                                    id="default_tax_rate"
+                                    name="default_tax_rate"
+                                    defaultValue={Number(
+                                        profile.default_tax_rate ?? 11,
+                                    )}
+                                    className="h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm"
                                 >
-                                    <SelectTrigger>
-                                        <SelectValue placeholder="Pilih tarif PPN" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="0">0%</SelectItem>
-                                        <SelectItem value="1">1%</SelectItem>
-                                        <SelectItem value="3">3%</SelectItem>
-                                        <SelectItem value="5">5%</SelectItem>
-                                        <SelectItem value="10">10%</SelectItem>
-                                        <SelectItem value="11">11%</SelectItem>
-                                        <SelectItem value="12">12%</SelectItem>
-                                        <SelectItem value="20">20%</SelectItem>
-                                        <SelectItem value="25">25%</SelectItem>
-                                        <SelectItem value="50">50%</SelectItem>
-                                    </SelectContent>
-                                </Select>
+                                    {[0, 1, 3, 5, 10, 11, 12, 20, 25, 50].map(
+                                        (rate) => (
+                                            <option key={rate} value={rate}>
+                                                {rate}%
+                                            </option>
+                                        ),
+                                    )}
+                                </select>
                                 <InputError message={errors.default_tax_rate} />
                             </div>
 
