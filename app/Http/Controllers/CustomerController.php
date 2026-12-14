@@ -55,6 +55,7 @@ class CustomerController extends Controller
             ->values();
 
         $canChooseOwner = $user->hasPermissionTo('customers.manage.all');
+        $canTransferCustomers = $user->can('transfer', Customer::class);
 
         return Inertia::render('customers/index', [
             'customers' => $customers,
@@ -64,7 +65,8 @@ class CustomerController extends Controller
                 'customers.manage.all',
             ]),
             'canChooseOwner' => $canChooseOwner,
-            'owners' => $canChooseOwner ? $this->ownerOptions() : [],
+            'canTransferCustomers' => $canTransferCustomers,
+            'owners' => ($canChooseOwner || $canTransferCustomers) ? $this->ownerOptions() : [],
         ]);
     }
 
@@ -81,10 +83,7 @@ class CustomerController extends Controller
         $rules = $this->rules();
 
         if ($canChooseOwner) {
-            $rules['sales_owner_id'] = [
-                'required',
-                Rule::in(array_column($this->ownerOptions(), 'id')),
-            ];
+            $rules['sales_owner_id'] = $this->ownerRule();
         }
 
         $data = $request->validate($rules);
@@ -108,6 +107,22 @@ class CustomerController extends Controller
         $customer->update($request->validate($this->rules()));
 
         return $this->back('Pelanggan diperbarui.');
+    }
+
+    /**
+     * Transfer a customer to another active sales owner.
+     */
+    public function transfer(Request $request, Customer $customer): RedirectResponse
+    {
+        Gate::authorize('transfer', Customer::class);
+
+        $data = $request->validate([
+            'sales_owner_id' => $this->ownerRule(),
+        ]);
+
+        $customer->update(['sales_owner_id' => $data['sales_owner_id']]);
+
+        return $this->back('Kepemilikan pelanggan dipindahkan.');
     }
 
     /**
@@ -139,6 +154,16 @@ class CustomerController extends Controller
             'billing_address' => ['required', 'string'],
             'default_payment_terms' => ['nullable', 'string', 'max:100'],
         ];
+    }
+
+    /**
+     * Validation rule for choosing a customer owner.
+     *
+     * @return array<int, mixed>
+     */
+    protected function ownerRule(): array
+    {
+        return ['required', Rule::in(array_column($this->ownerOptions(), 'id'))];
     }
 
     /**

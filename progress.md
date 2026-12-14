@@ -16,18 +16,18 @@ Rangkuman tiket `.scratch/foundation/issues/` (irisan 1). Spec: `.scratch/founda
 
 Rangkuman tiket `.scratch/master-data/issues/`. Spec: `.scratch/master-data/spec.md`.
 
-| Tiket | Judul                                            | Status | Commit    | Verifikasi                                                                                                                        |
-| :---- | :----------------------------------------------- | :----- | :-------- | :-------------------------------------------------------------------------------------------------------------------------------- |
-| 01    | Daftar pelanggan dengan scoping kepemilikan      | done   | `f5d9a39` | Route + halaman + pencarian; SE hanya miliknya, 5 role lihat semua, 403 tanpa izin; menu sidebar kondisional; 8 feature test HTTP |
-| 02    | Tambah, ubah, dan hapus pelanggan                | done   | `716f7d8` | Form lengkap + validasi; SE pemilik otomatis, SM/Admin pilih owner; policy 403 lintas pemilik; soft delete; 13 feature test HTTP  |
-| 03    | Pindah kepemilikan pelanggan                     | ready  | —         | —                                                                                                                                 |
-| 04    | Daftar produk dengan HPP tersembunyi             | ready  | —         | —                                                                                                                                 |
-| 05    | Tambah, ubah, nonaktifkan, dan hapus produk      | ready  | —         | —                                                                                                                                 |
-| 06    | Sinkronisasi dokumentasi dan verifikasi irisan 2 | ready  | —         | —                                                                                                                                 |
+| Tiket | Judul                                            | Status | Commit    | Verifikasi                                                                                                                           |
+| :---- | :----------------------------------------------- | :----- | :-------- | :----------------------------------------------------------------------------------------------------------------------------------- |
+| 01    | Daftar pelanggan dengan scoping kepemilikan      | done   | `f5d9a39` | Route + halaman + pencarian; SE hanya miliknya, 5 role lihat semua, 403 tanpa izin; menu sidebar kondisional; 8 feature test HTTP    |
+| 02    | Tambah, ubah, dan hapus pelanggan                | done   | `716f7d8` | Form lengkap + validasi; SE pemilik otomatis, SM/Admin pilih owner; policy 403 lintas pemilik; soft delete; 13 feature test HTTP     |
+| 03    | Pindah kepemilikan pelanggan                     | done   | —         | Tombol + dialog Pindah; policy `customers.transfer`; target hanya sales aktif; scoping daftar SE ikut berpindah; 9 feature test HTTP |
+| 04    | Daftar produk dengan HPP tersembunyi             | ready  | —         | —                                                                                                                                    |
+| 05    | Tambah, ubah, nonaktifkan, dan hapus produk      | ready  | —         | —                                                                                                                                    |
+| 06    | Sinkronisasi dokumentasi dan verifikasi irisan 2 | ready  | —         | —                                                                                                                                    |
 
 ## Status verifikasi akhir
 
-- `php artisan test --compact` → 128/128 lulus, 548 assertions (PostgreSQL `db_qms_test`).
+- `php artisan test --compact` → 137/137 lulus, 605 assertions (PostgreSQL `db_qms_test`).
 - `vendor/bin/pint --dirty` → bersih.
 - `composer types:check` (PHPStan) → 0 error.
 - `npm run types:check` (tsc) → 0 error.

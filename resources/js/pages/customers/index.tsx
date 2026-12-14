@@ -255,6 +255,84 @@ function EditCustomerDialog({ customer }: { customer: CustomerRow }) {
     );
 }
 
+function TransferCustomerDialog({
+    customer,
+    owners,
+}: {
+    customer: CustomerRow;
+    owners: Owner[];
+}) {
+    const [open, setOpen] = useState(false);
+    const hasNoOwner = owners.length === 0;
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+                <Button variant="outline" size="sm">
+                    Pindah
+                </Button>
+            </DialogTrigger>
+            <DialogContent>
+                <DialogTitle>
+                    Pindah kepemilikan {customer.company_name}
+                </DialogTitle>
+                <DialogDescription>
+                    Pilih Sales Owner baru dari daftar user sales aktif.
+                </DialogDescription>
+                <Form
+                    {...CustomerController.transfer.form({
+                        customer: customer.id,
+                    })}
+                    onSuccess={() => setOpen(false)}
+                    className="space-y-4"
+                >
+                    {({ processing, errors }) => (
+                        <>
+                            {hasNoOwner ? (
+                                <p className="text-sm text-muted-foreground">
+                                    Belum ada user sales aktif untuk menjadi
+                                    Sales Owner.
+                                </p>
+                            ) : (
+                                <div className="grid gap-2">
+                                    <Label htmlFor={`transfer-${customer.id}`}>
+                                        Sales Owner
+                                    </Label>
+                                    <Select name="sales_owner_id">
+                                        <SelectTrigger
+                                            id={`transfer-${customer.id}`}
+                                        >
+                                            <SelectValue placeholder="Pilih Sales Owner" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {owners.map((owner) => (
+                                                <SelectItem
+                                                    key={owner.id}
+                                                    value={String(owner.id)}
+                                                >
+                                                    {owner.name}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                    <InputError
+                                        message={errors.sales_owner_id}
+                                    />
+                                </div>
+                            )}
+                            <DialogFooter>
+                                <Button disabled={processing || hasNoOwner}>
+                                    Pindahkan
+                                </Button>
+                            </DialogFooter>
+                        </>
+                    )}
+                </Form>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
 function DeleteCustomerForm({ customer }: { customer: CustomerRow }) {
     return (
         <Form {...CustomerController.destroy.form({ customer: customer.id })}>
@@ -286,12 +364,14 @@ export default function CustomersIndex({
     filters,
     canManageCustomers,
     canChooseOwner,
+    canTransferCustomers,
     owners,
 }: {
     customers: CustomerRow[];
     filters: { q: string };
     canManageCustomers: boolean;
     canChooseOwner: boolean;
+    canTransferCustomers: boolean;
     owners: Owner[];
 }) {
     return (
@@ -372,6 +452,12 @@ export default function CustomersIndex({
                                                 customer={customer}
                                             />
                                         </>
+                                    )}
+                                    {canTransferCustomers && (
+                                        <TransferCustomerDialog
+                                            customer={customer}
+                                            owners={owners}
+                                        />
                                     )}
                                 </div>
                             </div>

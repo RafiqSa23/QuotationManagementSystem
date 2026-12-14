@@ -17,6 +17,7 @@ Route::middleware(['auth', 'verified'])
         Route::get('/', [CustomerController::class, 'index'])->name('index');
         Route::post('/', [CustomerController::class, 'store'])->name('store');
         Route::patch('/{customer}', [CustomerController::class, 'update'])->name('update');
+        Route::patch('/{customer}/transfer', [CustomerController::class, 'transfer'])->name('transfer');
         Route::delete('/{customer}', [CustomerController::class, 'destroy'])->name('destroy');
     });
 
