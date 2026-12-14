@@ -41,6 +41,10 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
                 'canManageUsers' => $request->user()?->hasRole('admin') ?? false,
+                'canViewCustomers' => $request->user()?->hasAnyPermission([
+                    'customers.view.own',
+                    'customers.view.all',
+                ]) ?? false,
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];

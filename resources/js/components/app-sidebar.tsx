@@ -1,5 +1,11 @@
 import { Link, usePage } from '@inertiajs/react';
-import { BookOpen, FolderGit2, LayoutGrid, Users } from 'lucide-react';
+import {
+    BookOpen,
+    Building2,
+    FolderGit2,
+    LayoutGrid,
+    Users,
+} from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
@@ -14,6 +20,7 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
+import { index as customersIndex } from '@/routes/customers';
 import { index as usersIndex } from '@/routes/users';
 import companyProfile from '@/routes/company-profile';
 import type { Auth, NavItem } from '@/types';
@@ -37,14 +44,22 @@ const mainNavItems: NavItem[] = [
         href: dashboard(),
         icon: LayoutGrid,
     },
+];
+
+const customerNavItems: NavItem[] = [
+    {
+        title: 'Pelanggan',
+        href: customersIndex(),
+        icon: Building2,
+    },
+];
+
+const adminNavItems: NavItem[] = [
     {
         title: 'Users',
         href: usersIndex(),
         icon: Users,
     },
-];
-
-const companyNavItems: NavItem[] = [
     {
         title: 'Profil Perusahaan',
         href: companyProfile.edit(),
@@ -55,9 +70,11 @@ const companyNavItems: NavItem[] = [
 export function AppSidebar() {
     const { auth } = usePage<{ auth: Auth }>().props;
 
-    const navItems: NavItem[] = auth.canManageUsers
-        ? [...mainNavItems, ...companyNavItems]
-        : mainNavItems;
+    const navItems: NavItem[] = [
+        ...mainNavItems,
+        ...(auth.canViewCustomers ? customerNavItems : []),
+        ...(auth.canManageUsers ? adminNavItems : []),
+    ];
 
     return (
         <Sidebar collapsible="icon" variant="inset">
