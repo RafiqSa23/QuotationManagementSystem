@@ -45,6 +45,7 @@ class HandleInertiaRequests extends Middleware
                     'customers.view.own',
                     'customers.view.all',
                 ]) ?? false,
+                'canViewProducts' => $request->user()?->checkPermissionTo('products.view') ?? false,
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];

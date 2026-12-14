@@ -4,6 +4,7 @@ import {
     Building2,
     FolderGit2,
     LayoutGrid,
+    Package,
     Users,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
@@ -21,6 +22,7 @@ import {
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
 import { index as customersIndex } from '@/routes/customers';
+import { index as productsIndex } from '@/routes/products';
 import { index as usersIndex } from '@/routes/users';
 import companyProfile from '@/routes/company-profile';
 import type { Auth, NavItem } from '@/types';
@@ -54,6 +56,14 @@ const customerNavItems: NavItem[] = [
     },
 ];
 
+const productNavItems: NavItem[] = [
+    {
+        title: 'Produk',
+        href: productsIndex(),
+        icon: Package,
+    },
+];
+
 const adminNavItems: NavItem[] = [
     {
         title: 'Users',
@@ -73,6 +83,7 @@ export function AppSidebar() {
     const navItems: NavItem[] = [
         ...mainNavItems,
         ...(auth.canViewCustomers ? customerNavItems : []),
+        ...(auth.canViewProducts ? productNavItems : []),
         ...(auth.canManageUsers ? adminNavItems : []),
     ];
 

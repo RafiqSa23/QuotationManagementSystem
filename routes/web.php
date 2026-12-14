@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\CustomerController;
+use App\Http\Controllers\ProductController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
@@ -19,6 +20,13 @@ Route::middleware(['auth', 'verified'])
         Route::patch('/{customer}', [CustomerController::class, 'update'])->name('update');
         Route::patch('/{customer}/transfer', [CustomerController::class, 'transfer'])->name('transfer');
         Route::delete('/{customer}', [CustomerController::class, 'destroy'])->name('destroy');
+    });
+
+Route::middleware(['auth', 'verified'])
+    ->prefix('products')
+    ->name('products.')
+    ->group(function () {
+        Route::get('/', [ProductController::class, 'index'])->name('index');
     });
 
 Route::middleware(['auth', 'verified', 'admin'])

@@ -41,20 +41,18 @@ test('a user can only hold a single role', function () {
 });
 
 test('cost_price is only visible to manager, admin, director and finance', function () {
-    $product = Product::factory()->create();
-
     foreach (['sales_manager', 'admin', 'director', 'finance'] as $role) {
         $user = User::factory()->create();
         $user->assignRole($role);
 
-        expect($product->canViewCostPrice($user))->toBeTrue();
+        expect($user->can('viewCost', Product::class))->toBeTrue();
     }
 
     foreach (['sales_executive', 'sales_admin'] as $role) {
         $user = User::factory()->create();
         $user->assignRole($role);
 
-        expect($product->canViewCostPrice($user))->toBeFalse();
+        expect($user->can('viewCost', Product::class))->toBeFalse();
     }
 });
 

@@ -58,12 +58,4 @@ class Product extends Model
     {
         return $this->hasMany(QuotationItem::class);
     }
-
-    /**
-     * Only users granted products.view_cost may read cost_price.
-     */
-    public function canViewCostPrice(User $user): bool
-    {
-        return $user->hasPermissionTo('products.view_cost');
-    }
 }
