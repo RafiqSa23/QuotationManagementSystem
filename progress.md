@@ -18,7 +18,7 @@ Rangkuman tiket `.scratch/master-data/issues/`. Spec: `.scratch/master-data/spec
 
 | Tiket | Judul                                         | Status | Commit | Verifikasi                                                                                                     |
 | :---- | :-------------------------------------------- | :----- | :----- | :------------------------------------------------------------------------------------------------------------- |
-| 01    | Daftar pelanggan dengan scoping kepemilikan   | done   | —      | Route + halaman + pencarian; SE hanya miliknya, 5 role lihat semua, 403 tanpa izin; menu sidebar kondisional; 8 feature test HTTP |
+| 01    | Daftar pelanggan dengan scoping kepemilikan   | done   | `f5d9a39` | Route + halaman + pencarian; SE hanya miliknya, 5 role lihat semua, 403 tanpa izin; menu sidebar kondisional; 8 feature test HTTP |
 | 02    | Tambah, ubah, dan hapus pelanggan             | ready  | —      | —                                                                                                              |
 | 03    | Pindah kepemilikan pelanggan                  | ready  | —      | —                                                                                                              |
 | 04    | Daftar produk dengan HPP tersembunyi          | ready  | —      | —                                                                                                              |
