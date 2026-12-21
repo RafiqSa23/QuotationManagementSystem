@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Models\Product;
 use App\Models\User;
 
 class ProductPolicy
@@ -20,5 +21,34 @@ class ProductPolicy
     public function viewCost(User $user): bool
     {
         return $user->checkPermissionTo('products.view_cost');
+    }
+
+    /**
+     * Determine if the user can add products.
+     */
+    public function create(User $user): bool
+    {
+        return $this->manage($user);
+    }
+
+    /**
+     * Determine if the user can edit the product.
+     */
+    public function update(User $user, Product $product): bool
+    {
+        return $this->manage($user);
+    }
+
+    /**
+     * Determine if the user can soft delete the product.
+     */
+    public function delete(User $user, Product $product): bool
+    {
+        return $this->manage($user);
+    }
+
+    protected function manage(User $user): bool
+    {
+        return $user->checkPermissionTo('products.manage');
     }
 }

@@ -1,8 +1,21 @@
 import { Form, Head } from '@inertiajs/react';
+import { useState } from 'react';
+import ProductController from '@/actions/App/Http/Controllers/ProductController';
 import Heading from '@/components/heading';
+import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogTitle,
+    DialogTrigger,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
     Select,
     SelectContent,
@@ -16,6 +29,7 @@ type ProductRow = {
     id: number;
     sku: string;
     name: string;
+    description: string | null;
     type: string;
     unit: string;
     base_price: string;
@@ -34,26 +48,280 @@ function formatMoney(value: string): string {
     return rupiah.format(Number(value));
 }
 
+function ProductFields({
+    product,
+    errors,
+    prefix,
+    canViewCostPrice,
+}: {
+    product?: ProductRow;
+    errors: Record<string, string>;
+    prefix: string;
+    canViewCostPrice: boolean;
+}) {
+    return (
+        <>
+            <div className="grid gap-2">
+                <Label htmlFor={`${prefix}-sku`}>SKU</Label>
+                <Input
+                    id={`${prefix}-sku`}
+                    name="sku"
+                    defaultValue={product?.sku}
+                    required
+                />
+                <InputError message={errors.sku} />
+            </div>
+
+            <div className="grid gap-2">
+                <Label htmlFor={`${prefix}-name`}>Nama</Label>
+                <Input
+                    id={`${prefix}-name`}
+                    name="name"
+                    defaultValue={product?.name}
+                    required
+                />
+                <InputError message={errors.name} />
+            </div>
+
+            <div className="grid gap-2">
+                <Label htmlFor={`${prefix}-description`}>Deskripsi</Label>
+                <textarea
+                    id={`${prefix}-description`}
+                    name="description"
+                    defaultValue={product?.description ?? ''}
+                    rows={2}
+                    className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                />
+                <InputError message={errors.description} />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+                <div className="grid gap-2">
+                    <Label htmlFor={`${prefix}-type`}>Tipe</Label>
+                    <Select name="type" defaultValue={product?.type ?? 'goods'}>
+                        <SelectTrigger id={`${prefix}-type`}>
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="goods">Barang</SelectItem>
+                            <SelectItem value="service">Jasa</SelectItem>
+                        </SelectContent>
+                    </Select>
+                    <InputError message={errors.type} />
+                </div>
+
+                <div className="grid gap-2">
+                    <Label htmlFor={`${prefix}-unit`}>Satuan</Label>
+                    <Select name="unit" defaultValue={product?.unit}>
+                        <SelectTrigger id={`${prefix}-unit`}>
+                            <SelectValue placeholder="Pilih satuan" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="pcs">pcs</SelectItem>
+                            <SelectItem value="unit">unit</SelectItem>
+                            <SelectItem value="paket">paket</SelectItem>
+                            <SelectItem value="mandays">mandays</SelectItem>
+                        </SelectContent>
+                    </Select>
+                    <InputError message={errors.unit} />
+                </div>
+            </div>
+
+            <div
+                className={`grid gap-2 ${canViewCostPrice ? 'grid-cols-2' : ''}`}
+            >
+                <div className="grid gap-2">
+                    <Label htmlFor={`${prefix}-base-price`}>Harga jual</Label>
+                    <Input
+                        id={`${prefix}-base-price`}
+                        name="base_price"
+                        type="number"
+                        min={0}
+                        step="0.0001"
+                        defaultValue={product?.base_price}
+                        required
+                    />
+                    <InputError message={errors.base_price} />
+                </div>
+
+                {canViewCostPrice && (
+                    <div className="grid gap-2">
+                        <Label htmlFor={`${prefix}-cost-price`}>HPP</Label>
+                        <Input
+                            id={`${prefix}-cost-price`}
+                            name="cost_price"
+                            type="number"
+                            min={0}
+                            step="0.0001"
+                            defaultValue={product?.cost_price}
+                            required
+                        />
+                        <InputError message={errors.cost_price} />
+                    </div>
+                )}
+            </div>
+
+            <div className="flex items-center gap-6">
+                <div className="flex items-center gap-2">
+                    <input type="hidden" name="is_taxable" value="0" />
+                    <Checkbox
+                        id={`${prefix}-taxable`}
+                        name="is_taxable"
+                        value="1"
+                        defaultChecked={product?.is_taxable ?? true}
+                    />
+                    <Label htmlFor={`${prefix}-taxable`}>Objek PPN</Label>
+                </div>
+
+                <div className="flex items-center gap-2">
+                    <input type="hidden" name="is_active" value="0" />
+                    <Checkbox
+                        id={`${prefix}-active`}
+                        name="is_active"
+                        value="1"
+                        defaultChecked={product?.is_active ?? true}
+                    />
+                    <Label htmlFor={`${prefix}-active`}>Aktif</Label>
+                </div>
+            </div>
+        </>
+    );
+}
+
+function CreateProductDialog({
+    canViewCostPrice,
+}: {
+    canViewCostPrice: boolean;
+}) {
+    const [open, setOpen] = useState(false);
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+                <Button>Tambah produk</Button>
+            </DialogTrigger>
+            <DialogContent className="max-h-[90vh] overflow-y-auto">
+                <DialogTitle>Tambah produk</DialogTitle>
+                <DialogDescription>
+                    Lengkapi data produk atau jasa baru untuk katalog.
+                </DialogDescription>
+                <Form
+                    {...ProductController.store.form()}
+                    onSuccess={() => setOpen(false)}
+                    resetOnSuccess
+                    className="space-y-4"
+                >
+                    {({ processing, errors }) => (
+                        <>
+                            <ProductFields
+                                errors={errors}
+                                prefix="new"
+                                canViewCostPrice={canViewCostPrice}
+                            />
+                            <DialogFooter>
+                                <Button disabled={processing}>Simpan</Button>
+                            </DialogFooter>
+                        </>
+                    )}
+                </Form>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+function EditProductDialog({
+    product,
+    canViewCostPrice,
+}: {
+    product: ProductRow;
+    canViewCostPrice: boolean;
+}) {
+    const [open, setOpen] = useState(false);
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+                <Button variant="outline" size="sm">
+                    Ubah
+                </Button>
+            </DialogTrigger>
+            <DialogContent className="max-h-[90vh] overflow-y-auto">
+                <DialogTitle>Ubah {product.name}</DialogTitle>
+                <Form
+                    {...ProductController.update.form({
+                        product: product.id,
+                    })}
+                    onSuccess={() => setOpen(false)}
+                    className="space-y-4"
+                >
+                    {({ processing, errors }) => (
+                        <>
+                            <ProductFields
+                                product={product}
+                                errors={errors}
+                                prefix={`edit-${product.id}`}
+                                canViewCostPrice={canViewCostPrice}
+                            />
+                            <DialogFooter>
+                                <Button disabled={processing}>Simpan</Button>
+                            </DialogFooter>
+                        </>
+                    )}
+                </Form>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+function DeleteProductForm({ product }: { product: ProductRow }) {
+    return (
+        <Form {...ProductController.destroy.form({ product: product.id })}>
+            {({ processing }) => (
+                <Button
+                    type="submit"
+                    size="sm"
+                    variant="destructive"
+                    disabled={processing}
+                    onClick={(event) => {
+                        if (!window.confirm(`Hapus produk ${product.name}?`)) {
+                            event.preventDefault();
+                        }
+                    }}
+                >
+                    Hapus
+                </Button>
+            )}
+        </Form>
+    );
+}
+
 export default function ProductsIndex({
     products,
     filters,
+    canManageProducts,
+    canViewCostPrice,
 }: {
     products: ProductRow[];
     filters: { q: string; active: string };
+    canManageProducts: boolean;
+    canViewCostPrice: boolean;
 }) {
-    const showCostPrice = products.some(
-        (product) => product.cost_price !== undefined,
-    );
-
     return (
         <>
             <Head title="Produk & Jasa" />
 
             <div className="space-y-6 p-4">
-                <Heading
-                    title="Produk & Jasa"
-                    description="Katalog item yang bisa dipakai pada penawaran."
-                />
+                <div className="flex items-start justify-between gap-4">
+                    <Heading
+                        title="Produk & Jasa"
+                        description="Katalog item yang bisa dipakai pada penawaran."
+                    />
+                    {canManageProducts && (
+                        <CreateProductDialog
+                            canViewCostPrice={canViewCostPrice}
+                        />
+                    )}
+                </div>
 
                 <Form
                     action={productsIndex().url}
@@ -105,13 +373,18 @@ export default function ProductsIndex({
                                     <th className="p-3 text-right font-medium">
                                         Harga Jual
                                     </th>
-                                    {showCostPrice && (
+                                    {canViewCostPrice && (
                                         <th className="p-3 text-right font-medium">
                                             HPP
                                         </th>
                                     )}
                                     <th className="p-3 font-medium">PPN</th>
                                     <th className="p-3 font-medium">Status</th>
+                                    {canManageProducts && (
+                                        <th className="p-3 font-medium">
+                                            Aksi
+                                        </th>
+                                    )}
                                 </tr>
                             </thead>
                             <tbody className="divide-y">
@@ -132,7 +405,7 @@ export default function ProductsIndex({
                                         <td className="p-3 text-right">
                                             {formatMoney(product.base_price)}
                                         </td>
-                                        {showCostPrice && (
+                                        {canViewCostPrice && (
                                             <td className="p-3 text-right text-muted-foreground">
                                                 {product.cost_price !==
                                                 undefined
@@ -168,6 +441,21 @@ export default function ProductsIndex({
                                                     : 'Nonaktif'}
                                             </Badge>
                                         </td>
+                                        {canManageProducts && (
+                                            <td className="p-3">
+                                                <div className="flex items-center gap-2">
+                                                    <EditProductDialog
+                                                        product={product}
+                                                        canViewCostPrice={
+                                                            canViewCostPrice
+                                                        }
+                                                    />
+                                                    <DeleteProductForm
+                                                        product={product}
+                                                    />
+                                                </div>
+                                            </td>
+                                        )}
                                     </tr>
                                 ))}
                             </tbody>

@@ -21,13 +21,13 @@ Rangkuman tiket `.scratch/master-data/issues/`. Spec: `.scratch/master-data/spec
 | 01    | Daftar pelanggan dengan scoping kepemilikan      | done   | `f5d9a39` | Route + halaman + pencarian; SE hanya miliknya, 5 role lihat semua, 403 tanpa izin; menu sidebar kondisional; 8 feature test HTTP          |
 | 02    | Tambah, ubah, dan hapus pelanggan                | done   | `716f7d8` | Form lengkap + validasi; SE pemilik otomatis, SM/Admin pilih owner; policy 403 lintas pemilik; soft delete; 13 feature test HTTP           |
 | 03    | Pindah kepemilikan pelanggan                     | done   | `d49a558` | Tombol + dialog Pindah; policy `customers.transfer`; target hanya sales aktif; scoping daftar SE ikut berpindah; 9 feature test HTTP       |
-| 04    | Daftar produk dengan HPP tersembunyi             | done   | `e0e65c4` | Halaman + pencarian SKU/nama + filter aktif; `cost_price` hanya untuk `products.view_cost`; menu sidebar kondisional; 13 feature test HTTP |
-| 05    | Tambah, ubah, nonaktifkan, dan hapus produk      | ready  | —         | —                                                                                                                                          |
+| 04    | Daftar produk dengan HPP tersembunyi             | done   | `e0e65c4` | Halaman + pencarian SKU/nama + filter aktif; `cost_price` hanya untuk `products.view_cost`; menu sidebar kondisional; 14 feature test HTTP |
+| 05    | Tambah, ubah, nonaktifkan, dan hapus produk      | done   | —         | CRUD + dialog form; SKU unik non-terhapus (reuse setelah soft delete); validasi enum/harga; 403 non-manager; 10 feature test HTTP          |
 | 06    | Sinkronisasi dokumentasi dan verifikasi irisan 2 | ready  | —         | —                                                                                                                                          |
 
 ## Status verifikasi akhir
 
-- `php artisan test --compact` → 151/151 lulus, 864 assertions (PostgreSQL `db_qms_test`).
+- `php artisan test --compact` → 161/161 lulus, 989 assertions (PostgreSQL `db_qms_test`).
 - `vendor/bin/pint --dirty` → bersih.
 - `composer types:check` (PHPStan) → 0 error.
 - `npm run types:check` (tsc) → 0 error.
