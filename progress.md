@@ -22,7 +22,7 @@ Rangkuman tiket `.scratch/master-data/issues/`. Spec: `.scratch/master-data/spec
 | 02    | Tambah, ubah, dan hapus pelanggan                | done   | `716f7d8` | Form lengkap + validasi; SE pemilik otomatis, SM/Admin pilih owner; policy 403 lintas pemilik; soft delete; 13 feature test HTTP           |
 | 03    | Pindah kepemilikan pelanggan                     | done   | `d49a558` | Tombol + dialog Pindah; policy `customers.transfer`; target hanya sales aktif; scoping daftar SE ikut berpindah; 9 feature test HTTP       |
 | 04    | Daftar produk dengan HPP tersembunyi             | done   | `e0e65c4` | Halaman + pencarian SKU/nama + filter aktif; `cost_price` hanya untuk `products.view_cost`; menu sidebar kondisional; 14 feature test HTTP |
-| 05    | Tambah, ubah, nonaktifkan, dan hapus produk      | done   | —         | CRUD + dialog form; SKU unik non-terhapus (reuse setelah soft delete); validasi enum/harga; 403 non-manager; 10 feature test HTTP          |
+| 05    | Tambah, ubah, nonaktifkan, dan hapus produk      | done   | `71f147b` | CRUD + dialog form; SKU unik non-terhapus (reuse setelah soft delete); validasi enum/harga; 403 non-manager; 10 feature test HTTP          |
 | 06    | Sinkronisasi dokumentasi dan verifikasi irisan 2 | ready  | —         | —                                                                                                                                          |
 
 ## Status verifikasi akhir
