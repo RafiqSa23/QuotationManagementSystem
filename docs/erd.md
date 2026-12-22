@@ -97,7 +97,7 @@ erDiagram
 
     products {
         bigint id PK
-        varchar sku UK
+        varchar sku
         varchar name
         text description
         varchar type
@@ -191,7 +191,7 @@ erDiagram
 ## 2. Ringkasan Kardinalitas Relasi
 
 - **`company_profiles`:** tabel konfigurasi satu baris (`singleton`). Tidak berelasi ke tabel lain; nilainya disalin ke dokumen saat dibuat.
-- **`users` → `customers` (`1:N`):** satu Sales Executive memegang banyak pelanggan (`sales_owner_id`, `NOT NULL`).
+- **`users` → `customers` (`1:N`):** satu user sales (`sales_executive`/`sales_manager`) memegang banyak pelanggan (`sales_owner_id`, `NOT NULL`).
 - **`users` → `quotations` (`1:N`, dua relasi):** `created_by` pembuat dokumen, `approved_by` penyetuju (`NULL` selama belum disetujui).
 - **`users` ↔ `roles` (`N:M`):** melalui `model_has_roles` (tabel bawaan `spatie/laravel-permission`); `roles` ↔ `permissions` melalui `role_has_permissions`.
 - **`customers` → `quotations` (`1:N`):** satu pelanggan menerima banyak penawaran.
@@ -213,7 +213,7 @@ erDiagram
 | `company_profiles`   | tepat satu baris (dijaga seeder + aksi update, bukan insert)                                                                         |
 | `users`              | `email` unik                                                                                                                         |
 | `customers`          | soft delete (`deleted_at`); `sales_owner_id` wajib                                                                                   |
-| `products`           | `sku` unik; soft delete; `cost_price` hanya dibaca role tertentu                                                                     |
+| `products`           | `sku` unik di antara baris belum dihapus (partial unique index `WHERE deleted_at IS NULL`, SKU boleh dipakai ulang setelah soft delete); soft delete; `cost_price` hanya dibaca role tertentu |
 | `document_sequences` | `UNIQUE (prefix, year, month)`                                                                                                       |
 | `quotations`         | `uuid` unik (ID URL), `quotation_number` unik, `status` ∈ 8 status, `discount_type` ∈ (`percentage`, `fixed`), `revision_number ≥ 0` |
 | `quotation_items`    | `discount_type` ∈ (`percentage`, `fixed`), `quantity > 0`, `line_total = (unit_price × quantity) − discount_amount`                  |

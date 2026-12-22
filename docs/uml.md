@@ -196,4 +196,6 @@ Catatan RBAC:
 
 - `sales_executive` hanya melihat data `sales_owner_id` / `created_by` miliknya.
 - `sales_admin` membuat draf atas instruksi sales; `created_by` = dirinya.
+- Pindah kepemilikan pelanggan (`UC13`) hanya untuk `sales_manager` dan `admin`; target wajib user aktif ber-role `sales_executive` atau `sales_manager`.
+- Katalog produk dapat dilihat semua role ber-permission `products.view`; hanya `sales_manager` dan `admin` yang mengelola (`products.manage`).
 - `cost_price` (HPP) hanya tampil untuk `sales_manager`, `admin`, `director`, `finance`.

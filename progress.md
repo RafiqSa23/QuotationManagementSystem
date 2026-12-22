@@ -23,7 +23,7 @@ Rangkuman tiket `.scratch/master-data/issues/`. Spec: `.scratch/master-data/spec
 | 03    | Pindah kepemilikan pelanggan                     | done   | `d49a558` | Tombol + dialog Pindah; policy `customers.transfer`; target hanya sales aktif; scoping daftar SE ikut berpindah; 9 feature test HTTP       |
 | 04    | Daftar produk dengan HPP tersembunyi             | done   | `e0e65c4` | Halaman + pencarian SKU/nama + filter aktif; `cost_price` hanya untuk `products.view_cost`; menu sidebar kondisional; 14 feature test HTTP |
 | 05    | Tambah, ubah, nonaktifkan, dan hapus produk      | done   | `71f147b` | CRUD + dialog form; SKU unik non-terhapus (reuse setelah soft delete); validasi enum/harga; 403 non-manager; 10 feature test HTTP          |
-| 06    | Sinkronisasi dokumentasi dan verifikasi irisan 2 | ready  | —         | —                                                                                                                                          |
+| 06    | Sinkronisasi dokumentasi dan verifikasi irisan 2 | done   | —         | 161 test lulus (PostgreSQL), Pint/PHPStan/tsc/lint bersih; PRD Fase 2, UML RBAC, dan progress disinkronkan; seluruh perubahan ter-push     |
 
 ## Status verifikasi akhir
 
@@ -35,5 +35,5 @@ Rangkuman tiket `.scratch/master-data/issues/`. Spec: `.scratch/master-data/spec
 
 ## Limit yang diketahui
 
-1. Fase 2–5 PRD (pelanggan, produk, kalkulasi quotation, state machine, PDF) belum dikerjakan.
+1. Fase 3–5 PRD (kalkulasi quotation, state machine, PDF) belum dikerjakan.
 2. `README.md` menyebut `php artisan storage:link`; tanpa itu logo tersimpan tapi tidak tampil di browser.
