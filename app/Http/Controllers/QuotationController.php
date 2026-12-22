@@ -2,15 +2,26 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\QuotationStatus;
+use App\Models\CompanyProfile;
+use App\Models\Customer;
 use App\Models\Quotation;
 use App\Models\QuotationItem;
+use App\Services\DocumentNumberGenerator;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class QuotationController extends Controller
 {
+    public function __construct(private DocumentNumberGenerator $numbers) {}
+
     /**
      * List quotations the signed-in user is allowed to see.
      */
@@ -44,7 +55,108 @@ class QuotationController extends Controller
 
         return Inertia::render('quotations/index', [
             'quotations' => $quotations,
+            'canCreateQuotations' => Gate::allows('create', Quotation::class),
         ]);
+    }
+
+    /**
+     * Show the form for a new draft quotation.
+     */
+    public function create(Request $request): Response
+    {
+        Gate::authorize('create', Quotation::class);
+
+        $user = $request->user();
+        $profile = CompanyProfile::query()->first();
+
+        $customers = Customer::query()
+            ->when(
+                ! $user->hasPermissionTo('customers.view.all'),
+                fn ($query) => $query->where('sales_owner_id', $user->id),
+            )
+            ->orderBy('company_name')
+            ->get()
+            ->map(fn (Customer $customer) => [
+                'id' => $customer->id,
+                'company_name' => $customer->company_name,
+                'default_payment_terms' => $customer->default_payment_terms,
+            ])
+            ->values();
+
+        return Inertia::render('quotations/create', [
+            'customers' => $customers,
+            'defaultTerms' => $profile?->default_terms,
+        ]);
+    }
+
+    /**
+     * Store a new draft quotation with an automatic document number.
+     */
+    public function store(Request $request): RedirectResponse
+    {
+        Gate::authorize('create', Quotation::class);
+
+        $data = $request->validate($this->rules());
+        $customer = Customer::query()->whereKey($data['customer_id'])->first();
+
+        if (! $customer instanceof Customer) {
+            throw ValidationException::withMessages([
+                'customer_id' => 'Customer tidak ditemukan.',
+            ]);
+        }
+
+        if ($request->user()->cannot('view', $customer)) {
+            throw ValidationException::withMessages([
+                'customer_id' => 'Customer tidak dapat dipilih.',
+            ]);
+        }
+
+        $profile = CompanyProfile::query()->first();
+        $taxRate = $this->numericString($profile instanceof CompanyProfile ? $profile->default_tax_rate : '11.00');
+        $prepared = $this->prepareItems($data['items'], $taxRate);
+        [$year, $month] = array_map('intval', explode('-', $data['quotation_date']));
+
+        $quotation = DB::transaction(function () use ($request, $customer, $data, $prepared, $taxRate, $year, $month) {
+            $quotation = Quotation::create([
+                'uuid' => (string) Str::uuid(),
+                'customer_id' => $customer->id,
+                'created_by' => $request->user()->id,
+                'quotation_number' => $this->numbers->next('QT', $year, $month),
+                'revision_number' => 0,
+                'is_latest' => true,
+                'status' => QuotationStatus::Draft,
+                'quotation_date' => $data['quotation_date'],
+                'valid_until' => $data['valid_until'],
+                'payment_terms' => $data['payment_terms'],
+                'terms_and_conditions' => $data['terms_and_conditions'] ?? null,
+                'subtotal' => $prepared['subtotal'],
+                'discount_type' => 'fixed',
+                'discount_value' => '0.0000',
+                'discount_amount' => '0.0000',
+                'dpp_amount' => $prepared['dpp_amount'],
+                'tax_rate' => $taxRate,
+                'tax_amount' => $prepared['tax_amount'],
+                'grand_total' => $prepared['grand_total'],
+            ]);
+
+            foreach ($prepared['items'] as $item) {
+                $quotation->items()->create($item);
+            }
+
+            $quotation->logs()->create([
+                'user_id' => $request->user()->id,
+                'action' => 'created',
+                'from_status' => null,
+                'to_status' => QuotationStatus::Draft->value,
+                'ip_address' => $request->ip(),
+            ]);
+
+            return $quotation;
+        });
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Quotation berhasil dibuat.']);
+
+        return to_route('quotations.show', $quotation);
     }
 
     /**
@@ -103,5 +215,141 @@ class QuotationController extends Controller
                 ])->values(),
             ],
         ]);
+    }
+
+    /**
+     * Validation rules for creating a draft quotation.
+     *
+     * @return array<string, mixed>
+     */
+    protected function rules(): array
+    {
+        return [
+            'customer_id' => [
+                'required',
+                'integer',
+                Rule::exists('customers', 'id')->whereNull('deleted_at'),
+            ],
+            'quotation_date' => ['required', 'date_format:Y-m-d'],
+            'valid_until' => ['required', 'date_format:Y-m-d', 'after_or_equal:quotation_date'],
+            'payment_terms' => ['required', 'string', 'max:150'],
+            'terms_and_conditions' => ['nullable', 'string'],
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.item_name' => ['required', 'string', 'max:200'],
+            'items.*.description' => ['nullable', 'string'],
+            'items.*.unit' => ['required', 'string', 'max:30'],
+            'items.*.quantity' => [
+                'required',
+                'numeric',
+                'gt:0',
+                'regex:/^\d+(\.\d{1,2})?$/',
+            ],
+            'items.*.unit_price' => [
+                'required',
+                'numeric',
+                'min:0',
+                'max:999999999999999.9999',
+                'regex:/^\d+(\.\d{1,4})?$/',
+            ],
+            'items.*.is_taxable' => ['required', 'boolean'],
+        ];
+    }
+
+    /**
+     * Calculate line totals and basic quotation totals using BCMath.
+     *
+     * @param  array<int, array<string, mixed>>  $items
+     * @param  numeric-string  $taxRate
+     * @return array{
+     *     items: array<int, array<string, mixed>>,
+     *     subtotal: numeric-string,
+     *     dpp_amount: numeric-string,
+     *     tax_amount: numeric-string,
+     *     grand_total: numeric-string
+     * }
+     */
+    protected function prepareItems(array $items, string $taxRate): array
+    {
+        $subtotal = '0.0000';
+        $dpp = '0.0000';
+        $preparedItems = [];
+
+        foreach ($items as $index => $item) {
+            $quantity = $this->numericString($item['quantity']);
+            $unitPrice = $this->numericString($item['unit_price']);
+            $isTaxable = filter_var($item['is_taxable'], FILTER_VALIDATE_BOOLEAN);
+            $lineTotal = $this->money(bcmul($unitPrice, $quantity, 4));
+
+            $subtotal = bcadd($subtotal, $lineTotal, 4);
+
+            if ($isTaxable) {
+                $dpp = bcadd($dpp, $lineTotal, 4);
+            }
+
+            $preparedItems[] = [
+                'product_id' => null,
+                'sort_order' => $index + 1,
+                'item_name' => $item['item_name'],
+                'description' => $item['description'] ?? null,
+                'unit' => $item['unit'],
+                'quantity' => $quantity,
+                'unit_price' => $unitPrice,
+                'discount_type' => 'fixed',
+                'discount_value' => '0.0000',
+                'discount_amount' => '0.0000',
+                'is_taxable' => $isTaxable,
+                'line_total' => $lineTotal,
+            ];
+        }
+
+        $taxAmount = $this->money(bcdiv(bcmul($dpp, $taxRate, 4), '100', 4));
+        $grandTotal = $this->money(bcadd($subtotal, $taxAmount, 4));
+
+        return [
+            'items' => $preparedItems,
+            'subtotal' => $subtotal,
+            'dpp_amount' => $dpp,
+            'tax_amount' => $taxAmount,
+            'grand_total' => $grandTotal,
+        ];
+    }
+
+    /**
+     * Round a non-negative BCMath amount half-up to whole rupiah, stored at scale 4.
+     *
+     * @param  numeric-string  $value
+     * @return numeric-string
+     */
+    protected function money(string $value): string
+    {
+        $rounded = bcadd($value, '0.5', 0);
+
+        return bcadd($rounded, '0', 4);
+    }
+
+    /**
+     * Normalize a validated numeric input into a BCMath-compatible string.
+     *
+     * @return numeric-string
+     */
+    protected function numericString(mixed $value): string
+    {
+        if (is_int($value) || is_float($value)) {
+            if (! is_finite((float) $value)) {
+                throw ValidationException::withMessages([
+                    'items' => 'Nilai numerik tidak valid.',
+                ]);
+            }
+
+            $value = (string) $value;
+        }
+
+        if (! is_string($value) || ! is_numeric($value)) {
+            throw ValidationException::withMessages([
+                'items' => 'Nilai numerik tidak valid.',
+            ]);
+        }
+
+        return $value;
     }
 }

@@ -1,8 +1,10 @@
 import { Head, Link } from '@inertiajs/react';
 import Heading from '@/components/heading';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { formatDate, formatMoney } from '@/lib/format';
 import {
+    create as quotationsCreate,
     index as quotationsIndex,
     show as quotationsShow,
 } from '@/routes/quotations';
@@ -21,18 +23,29 @@ type QuotationRow = {
 
 export default function QuotationsIndex({
     quotations,
+    canCreateQuotations,
 }: {
     quotations: QuotationRow[];
+    canCreateQuotations: boolean;
 }) {
     return (
         <>
             <Head title="Quotation" />
 
             <div className="space-y-6 p-4">
-                <Heading
-                    title="Quotation"
-                    description="Daftar penawaran harga yang boleh Anda lihat."
-                />
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                    <Heading
+                        title="Quotation"
+                        description="Daftar penawaran harga yang boleh Anda lihat."
+                    />
+                    {canCreateQuotations && (
+                        <Button asChild>
+                            <Link href={quotationsCreate()}>
+                                Buat Quotation
+                            </Link>
+                        </Button>
+                    )}
+                </div>
 
                 {quotations.length === 0 ? (
                     <p className="rounded-lg border p-6 text-sm text-muted-foreground">
