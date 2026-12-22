@@ -9,15 +9,31 @@ use App\Models\User;
 class QuotationPolicy
 {
     /**
+     * Determine if the user can browse quotations.
+     */
+    public function viewAny(User $user): bool
+    {
+        return $this->viewAll($user) || $user->checkPermissionTo('quotations.view.own');
+    }
+
+    /**
+     * Determine if the user can view every quotation regardless of creator.
+     */
+    public function viewAll(User $user): bool
+    {
+        return $user->checkPermissionTo('quotations.view.all');
+    }
+
+    /**
      * Determine if the user can view the quotation.
      */
     public function view(User $user, Quotation $quotation): bool
     {
-        if ($user->hasPermissionTo('quotations.view.all')) {
+        if ($this->viewAll($user)) {
             return true;
         }
 
-        return $user->hasPermissionTo('quotations.view.own')
+        return $user->checkPermissionTo('quotations.view.own')
             && $quotation->created_by === $user->id;
     }
 

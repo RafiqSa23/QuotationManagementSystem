@@ -2,6 +2,7 @@ import { Link, usePage } from '@inertiajs/react';
 import {
     BookOpen,
     Building2,
+    FileText,
     FolderGit2,
     LayoutGrid,
     Package,
@@ -23,6 +24,7 @@ import {
 import { dashboard } from '@/routes';
 import { index as customersIndex } from '@/routes/customers';
 import { index as productsIndex } from '@/routes/products';
+import { index as quotationsIndex } from '@/routes/quotations';
 import { index as usersIndex } from '@/routes/users';
 import companyProfile from '@/routes/company-profile';
 import type { Auth, NavItem } from '@/types';
@@ -64,6 +66,14 @@ const productNavItems: NavItem[] = [
     },
 ];
 
+const quotationNavItems: NavItem[] = [
+    {
+        title: 'Quotation',
+        href: quotationsIndex(),
+        icon: FileText,
+    },
+];
+
 const adminNavItems: NavItem[] = [
     {
         title: 'Users',
@@ -84,6 +94,7 @@ export function AppSidebar() {
         ...mainNavItems,
         ...(auth.canViewCustomers ? customerNavItems : []),
         ...(auth.canViewProducts ? productNavItems : []),
+        ...(auth.canViewQuotations ? quotationNavItems : []),
         ...(auth.canManageUsers ? adminNavItems : []),
     ];
 

@@ -15,6 +15,7 @@ export type Auth = {
     canManageUsers: boolean;
     canViewCustomers: boolean;
     canViewProducts: boolean;
+    canViewQuotations: boolean;
 };
 
 export type Passkey = {

@@ -1,0 +1,107 @@
+import { Head, Link } from '@inertiajs/react';
+import Heading from '@/components/heading';
+import { Badge } from '@/components/ui/badge';
+import { formatDate, formatMoney } from '@/lib/format';
+import {
+    index as quotationsIndex,
+    show as quotationsShow,
+} from '@/routes/quotations';
+
+type QuotationRow = {
+    uuid: string;
+    quotation_number: string;
+    customer: {
+        company_name: string | null;
+    };
+    quotation_date: string;
+    status: string;
+    status_label: string;
+    grand_total: string;
+};
+
+export default function QuotationsIndex({
+    quotations,
+}: {
+    quotations: QuotationRow[];
+}) {
+    return (
+        <>
+            <Head title="Quotation" />
+
+            <div className="space-y-6 p-4">
+                <Heading
+                    title="Quotation"
+                    description="Daftar penawaran harga yang boleh Anda lihat."
+                />
+
+                {quotations.length === 0 ? (
+                    <p className="rounded-lg border p-6 text-sm text-muted-foreground">
+                        Belum ada Quotation untuk ditampilkan.
+                    </p>
+                ) : (
+                    <div className="overflow-x-auto rounded-lg border">
+                        <table className="w-full text-sm">
+                            <thead className="border-b text-left text-muted-foreground">
+                                <tr>
+                                    <th className="p-3 font-medium">Nomor</th>
+                                    <th className="p-3 font-medium">
+                                        Pelanggan
+                                    </th>
+                                    <th className="p-3 font-medium">Tanggal</th>
+                                    <th className="p-3 font-medium">Status</th>
+                                    <th className="p-3 text-right font-medium">
+                                        Grand Total
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y">
+                                {quotations.map((quotation) => (
+                                    <tr key={quotation.uuid}>
+                                        <td className="p-3 font-mono">
+                                            <Link
+                                                href={
+                                                    quotationsShow(
+                                                        quotation.uuid,
+                                                    ).url
+                                                }
+                                                className="underline-offset-4 hover:underline"
+                                            >
+                                                {quotation.quotation_number}
+                                            </Link>
+                                        </td>
+                                        <td className="p-3">
+                                            {quotation.customer.company_name ??
+                                                '—'}
+                                        </td>
+                                        <td className="p-3">
+                                            {formatDate(
+                                                quotation.quotation_date,
+                                            )}
+                                        </td>
+                                        <td className="p-3">
+                                            <Badge variant="outline">
+                                                {quotation.status_label}
+                                            </Badge>
+                                        </td>
+                                        <td className="p-3 text-right">
+                                            {formatMoney(quotation.grand_total)}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+            </div>
+        </>
+    );
+}
+
+QuotationsIndex.layout = {
+    breadcrumbs: [
+        {
+            title: 'Quotation',
+            href: quotationsIndex(),
+        },
+    ],
+};

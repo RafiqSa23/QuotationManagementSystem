@@ -77,6 +77,11 @@ class Quotation extends Model
     /** @use HasFactory<QuotationFactory> */
     use HasFactory;
 
+    public function getRouteKeyName(): string
+    {
+        return 'uuid';
+    }
+
     protected function casts(): array
     {
         return [
@@ -104,7 +109,7 @@ class Quotation extends Model
      */
     public function customer(): BelongsTo
     {
-        return $this->belongsTo(Customer::class);
+        return $this->belongsTo(Customer::class)->withTrashed();
     }
 
     /**

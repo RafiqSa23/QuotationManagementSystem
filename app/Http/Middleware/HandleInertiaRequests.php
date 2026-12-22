@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Quotation;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -46,6 +47,7 @@ class HandleInertiaRequests extends Middleware
                     'customers.view.all',
                 ]) ?? false,
                 'canViewProducts' => $request->user()?->checkPermissionTo('products.view') ?? false,
+                'canViewQuotations' => $request->user()?->can('viewAny', Quotation::class) ?? false,
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];

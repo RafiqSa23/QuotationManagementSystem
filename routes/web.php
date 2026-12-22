@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\QuotationController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
@@ -30,6 +31,14 @@ Route::middleware(['auth', 'verified'])
         Route::post('/', [ProductController::class, 'store'])->name('store');
         Route::patch('/{product}', [ProductController::class, 'update'])->name('update');
         Route::delete('/{product}', [ProductController::class, 'destroy'])->name('destroy');
+    });
+
+Route::middleware(['auth', 'verified'])
+    ->prefix('quotations')
+    ->name('quotations.')
+    ->group(function () {
+        Route::get('/', [QuotationController::class, 'index'])->name('index');
+        Route::get('/{quotation}', [QuotationController::class, 'show'])->whereUuid('quotation')->name('show');
     });
 
 Route::middleware(['auth', 'verified', 'admin'])

@@ -1,6 +1,6 @@
 # 04: Diskon baris/global, kalkulasi proporsional, dan preview live
 
-**What to build:** Builder mendukung Discount per baris dan Discount global bertipe `percentage` atau `fixed`. Server menghitung ulang seluruh angka memakai `BCMath` skala 4, membulatkan nilai uang yang disimpan *half-up* ke 0 desimal, mengalokasikan Discount global proporsional terhadap `line_total` tiap baris, dan menghitung PPN hanya dari baris `is_taxable` setelah porsi Discount global. Form menampilkan preview live Subtotal, Discount, DPP, PPN, dan Grand Total yang mengikuti rumus server. Validasi menolak angka negatif dan batas diskon yang melampaui nilai.
+**What to build:** Builder mendukung Discount per baris dan Discount global bertipe `percentage` atau `fixed`. Server menghitung ulang seluruh angka memakai `BCMath` skala 4, membulatkan nilai uang yang disimpan _half-up_ ke 0 desimal, mengalokasikan Discount global proporsional terhadap `line_total` tiap baris, dan menghitung PPN hanya dari baris `is_taxable` setelah porsi Discount global. Form menampilkan preview live Subtotal, Discount, DPP, PPN, dan Grand Total yang mengikuti rumus server. Validasi menolak angka negatif dan batas diskon yang melampaui nilai.
 
 **Blocked by:** 03 — Builder katalog produk dan baris item dinamis
 
@@ -10,7 +10,7 @@
 - [ ] Discount global bertipe `percentage` atau `fixed`; persentase dari `subtotal`, fixed memakai nilainya langsung
 - [ ] Porsi Discount global per baris = `discount_global × line_total_i / subtotal`; bila `subtotal = 0` seluruh porsi dan total menjadi 0 tanpa pembagian nol
 - [ ] `dpp_amount` = jumlah `(line_total_i − share_i)` hanya untuk baris `is_taxable`; `tax_amount = dpp_amount × tax_rate / 100`; `grand_total = jumlah seluruh (line_total_i − share_i) + tax_amount`
-- [ ] Seluruh operasi angka memakai `BCMath` tanpa float; hasil uang yang disimpan dibulatkan *half-up* ke 0 desimal (skala 4 dengan pecahan nol)
+- [ ] Seluruh operasi angka memakai `BCMath` tanpa float; hasil uang yang disimpan dibulatkan _half-up_ ke 0 desimal (skala 4 dengan pecahan nol)
 - [ ] Validasi: `discount_type` ∈ `percentage`/`fixed`, `discount_value` ≥ 0, persentase ≤ 100, Discount fixed baris ≤ `gross_line`, Discount fixed global ≤ `subtotal`; pelanggaran ditolak validasi per kolom
 - [ ] Preview live di form memperbarui Subtotal, Discount, DPP, PPN, dan Grand Total saat baris/Discount berubah, mengikuti rumus yang sama dengan server
 - [ ] Total dan `discount_amount` selalu dihitung ulang server saat simpan; angka kiriman klien diabaikan
