@@ -208,15 +208,15 @@ erDiagram
 
 ## 3. Constraint & Aturan Integritas
 
-| Tabel                | Constraint                                                                                                                           |
-| :------------------- | :----------------------------------------------------------------------------------------------------------------------------------- |
-| `company_profiles`   | tepat satu baris (dijaga seeder + aksi update, bukan insert)                                                                         |
-| `users`              | `email` unik                                                                                                                         |
-| `customers`          | soft delete (`deleted_at`); `sales_owner_id` wajib                                                                                   |
+| Tabel                | Constraint                                                                                                                                                                                    |
+| :------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `company_profiles`   | tepat satu baris (dijaga seeder + aksi update, bukan insert)                                                                                                                                  |
+| `users`              | `email` unik                                                                                                                                                                                  |
+| `customers`          | soft delete (`deleted_at`); `sales_owner_id` wajib                                                                                                                                            |
 | `products`           | `sku` unik di antara baris belum dihapus (partial unique index `WHERE deleted_at IS NULL`, SKU boleh dipakai ulang setelah soft delete); soft delete; `cost_price` hanya dibaca role tertentu |
-| `document_sequences` | `UNIQUE (prefix, year, month)`                                                                                                       |
-| `quotations`         | `uuid` unik (ID URL), `quotation_number` unik, `status` ∈ 8 status, `discount_type` ∈ (`percentage`, `fixed`), `revision_number ≥ 0` |
-| `quotation_items`    | `discount_type` ∈ (`percentage`, `fixed`), `quantity > 0`, `line_total = (unit_price × quantity) − discount_amount`                  |
-| `quotation_logs`     | append-only; tidak ada update/delete dari aplikasi                                                                                   |
+| `document_sequences` | `UNIQUE (prefix, year, month)`                                                                                                                                                                |
+| `quotations`         | `uuid` unik (ID URL), `quotation_number` unik, `status` ∈ 8 status, `discount_type` ∈ (`percentage`, `fixed`), `revision_number ≥ 0`                                                          |
+| `quotation_items`    | `discount_type` ∈ (`percentage`, `fixed`), `quantity > 0`, `line_total = (unit_price × quantity) − discount_amount`                                                                           |
+| `quotation_logs`     | append-only; tidak ada update/delete dari aplikasi                                                                                                                                            |
 
 Konvensi umum: `snake_case`, nama tabel jamak, seluruh nilai uang `NUMERIC(19,4)`, timestamp disimpan UTC dan ditampilkan WIB.
