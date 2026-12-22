@@ -147,7 +147,7 @@ test('sales executive creates a draft with generated number, server totals, snap
         'grand_total' => 1,
         'items' => [
             [
-                'product_id' => 999,
+                'product_id' => null,
                 'item_name' => 'Jasa Konsultasi',
                 'description' => 'Konsultasi implementasi',
                 'unit' => 'mandays',

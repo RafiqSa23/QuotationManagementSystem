@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\QuotationStatus;
 use App\Models\CompanyProfile;
 use App\Models\Customer;
+use App\Models\Product;
 use App\Models\Quotation;
 use App\Models\QuotationItem;
 use App\Services\DocumentNumberGenerator;
@@ -83,8 +84,25 @@ class QuotationController extends Controller
             ])
             ->values();
 
+        $products = Product::query()
+            ->whereNull('deleted_at')
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get()
+            ->map(fn (Product $product) => [
+                'id' => $product->id,
+                'sku' => $product->sku,
+                'name' => $product->name,
+                'description' => $product->description,
+                'unit' => $product->unit,
+                'base_price' => $product->base_price,
+                'is_taxable' => $product->is_taxable,
+            ])
+            ->values();
+
         return Inertia::render('quotations/create', [
             'customers' => $customers,
+            'products' => $products,
             'defaultTerms' => $profile?->default_terms,
         ]);
     }
@@ -96,7 +114,7 @@ class QuotationController extends Controller
     {
         Gate::authorize('create', Quotation::class);
 
-        $data = $request->validate($this->rules());
+        $data = $request->validate($this->rules($request));
         $customer = Customer::query()->whereKey($data['customer_id'])->first();
 
         if (! $customer instanceof Customer) {
@@ -113,7 +131,7 @@ class QuotationController extends Controller
 
         $profile = CompanyProfile::query()->first();
         $taxRate = $this->numericString($profile instanceof CompanyProfile ? $profile->default_tax_rate : '11.00');
-        $prepared = $this->prepareItems($data['items'], $taxRate);
+        $prepared = $this->prepareItems($data['items'], $taxRate, $this->productsForItems($data['items']));
         [$year, $month] = array_map('intval', explode('-', $data['quotation_date']));
 
         $quotation = DB::transaction(function () use ($request, $customer, $data, $prepared, $taxRate, $year, $month) {
@@ -222,9 +240,22 @@ class QuotationController extends Controller
      *
      * @return array<string, mixed>
      */
-    protected function rules(): array
+    protected function rules(Request $request): array
     {
-        return [
+        $quantityRules = [
+            'required',
+            'numeric',
+            'gt:0',
+            'regex:/^\d+(\.\d{1,2})?$/',
+        ];
+        $unitPriceRules = [
+            'numeric',
+            'min:0',
+            'max:999999999999999.9999',
+            'regex:/^\d+(\.\d{1,4})?$/',
+        ];
+
+        $rules = [
             'customer_id' => [
                 'required',
                 'integer',
@@ -234,25 +265,76 @@ class QuotationController extends Controller
             'valid_until' => ['required', 'date_format:Y-m-d', 'after_or_equal:quotation_date'],
             'payment_terms' => ['required', 'string', 'max:150'],
             'terms_and_conditions' => ['nullable', 'string'],
-            'items' => ['required', 'array', 'min:1'],
-            'items.*.item_name' => ['required', 'string', 'max:200'],
-            'items.*.description' => ['nullable', 'string'],
-            'items.*.unit' => ['required', 'string', 'max:30'],
-            'items.*.quantity' => [
-                'required',
-                'numeric',
-                'gt:0',
-                'regex:/^\d+(\.\d{1,2})?$/',
-            ],
-            'items.*.unit_price' => [
-                'required',
-                'numeric',
-                'min:0',
-                'max:999999999999999.9999',
-                'regex:/^\d+(\.\d{1,4})?$/',
-            ],
-            'items.*.is_taxable' => ['required', 'boolean'],
+            'items' => ['required', 'array', 'list', 'min:1'],
         ];
+
+        $items = $request->input('items');
+        if (! is_array($items)) {
+            return $rules;
+        }
+
+        foreach ($items as $index => $item) {
+            $prefix = "items.{$index}.";
+            $productId = is_array($item) ? ($item['product_id'] ?? null) : null;
+            $isCatalogItem = $productId !== null && $productId !== '';
+
+            $rules[$prefix.'product_id'] = [
+                'nullable',
+                'integer',
+                Rule::exists('products', 'id')
+                    ->whereNull('deleted_at')
+                    ->where('is_active', true),
+            ];
+            $rules[$prefix.'quantity'] = $quantityRules;
+
+            if ($isCatalogItem) {
+                $rules[$prefix.'item_name'] = ['nullable', 'string', 'max:200'];
+                $rules[$prefix.'description'] = ['nullable', 'string'];
+                $rules[$prefix.'unit'] = ['nullable', 'string', 'max:30'];
+                $rules[$prefix.'unit_price'] = ['nullable', ...$unitPriceRules];
+                $rules[$prefix.'is_taxable'] = ['nullable', 'boolean'];
+
+                continue;
+            }
+
+            $rules[$prefix.'item_name'] = ['required', 'string', 'max:200'];
+            $rules[$prefix.'description'] = ['nullable', 'string'];
+            $rules[$prefix.'unit'] = ['required', 'string', 'max:30'];
+            $rules[$prefix.'unit_price'] = ['required', ...$unitPriceRules];
+            $rules[$prefix.'is_taxable'] = ['required', 'boolean'];
+        }
+
+        return $rules;
+    }
+
+    /**
+     * Load the active products referenced by the submitted item rows.
+     *
+     * @param  array<int, array<string, mixed>>  $items
+     * @return array<int, Product>
+     */
+    protected function productsForItems(array $items): array
+    {
+        $productIds = [];
+
+        foreach ($items as $item) {
+            $productId = $item['product_id'] ?? null;
+            if ($productId !== null && $productId !== '') {
+                $productIds[] = (int) $productId;
+            }
+        }
+
+        if ($productIds === []) {
+            return [];
+        }
+
+        return Product::query()
+            ->whereIn('id', array_values(array_unique($productIds)))
+            ->whereNull('deleted_at')
+            ->where('is_active', true)
+            ->get()
+            ->keyBy('id')
+            ->all();
     }
 
     /**
@@ -260,6 +342,7 @@ class QuotationController extends Controller
      *
      * @param  array<int, array<string, mixed>>  $items
      * @param  numeric-string  $taxRate
+     * @param  array<int, Product>  $products
      * @return array{
      *     items: array<int, array<string, mixed>>,
      *     subtotal: numeric-string,
@@ -268,16 +351,40 @@ class QuotationController extends Controller
      *     grand_total: numeric-string
      * }
      */
-    protected function prepareItems(array $items, string $taxRate): array
+    protected function prepareItems(array $items, string $taxRate, array $products): array
     {
         $subtotal = '0.0000';
         $dpp = '0.0000';
         $preparedItems = [];
 
         foreach ($items as $index => $item) {
-            $quantity = $this->numericString($item['quantity']);
-            $unitPrice = $this->numericString($item['unit_price']);
-            $isTaxable = filter_var($item['is_taxable'], FILTER_VALIDATE_BOOLEAN);
+            $productId = $item['product_id'] ?? null;
+
+            if ($productId !== null && $productId !== '') {
+                $product = $products[(int) $productId] ?? null;
+
+                if (! $product instanceof Product) {
+                    throw ValidationException::withMessages([
+                        "items.{$index}.product_id" => 'Produk tidak dapat dipilih.',
+                    ]);
+                }
+
+                $snapshotProductId = $product->id;
+                $itemName = $product->name;
+                $description = $product->description;
+                $unit = $product->unit;
+                $unitPrice = $this->numericString($product->base_price);
+                $isTaxable = $product->is_taxable;
+            } else {
+                $snapshotProductId = null;
+                $itemName = $item['item_name'] ?? '';
+                $description = $item['description'] ?? null;
+                $unit = $item['unit'] ?? '';
+                $unitPrice = $this->numericString($item['unit_price'] ?? null);
+                $isTaxable = filter_var($item['is_taxable'] ?? false, FILTER_VALIDATE_BOOLEAN);
+            }
+
+            $quantity = $this->numericString($item['quantity'] ?? null);
             $lineTotal = $this->money(bcmul($unitPrice, $quantity, 4));
 
             $subtotal = bcadd($subtotal, $lineTotal, 4);
@@ -287,11 +394,11 @@ class QuotationController extends Controller
             }
 
             $preparedItems[] = [
-                'product_id' => null,
+                'product_id' => $snapshotProductId,
                 'sort_order' => $index + 1,
-                'item_name' => $item['item_name'],
-                'description' => $item['description'] ?? null,
-                'unit' => $item['unit'],
+                'item_name' => $itemName,
+                'description' => $description,
+                'unit' => $unit,
                 'quantity' => $quantity,
                 'unit_price' => $unitPrice,
                 'discount_type' => 'fixed',
