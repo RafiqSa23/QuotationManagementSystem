@@ -29,17 +29,17 @@ Rangkuman tiket `.scratch/master-data/issues/`. Spec: `.scratch/master-data/spec
 
 Rangkuman tiket `.scratch/quotation-builder/issues/`. Spec: `.scratch/quotation-builder/spec.md`.
 
-| Tiket | Judul                                            | Status | Commit    | Verifikasi                                                                                                                                              |
-| :---- | :----------------------------------------------- | :----- | :-------- | :------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 01    | Daftar dan detail Quotation (read-only)          | done   | `5d422d6` | Menu sidebar kondisional, daftar + detail read-only sesuai `QuotationPolicy`, 403 tanpa izin; 20 feature test HTTP                                       |
-| 02    | Buat Draft minimal dan penomoran otomatis        | done   | `3f78104` | Form create + store, validasi header/item, penomoran transaksional `QT/YYYY/MM/NNNN`, total BCMath, snapshot `tax_rate`, log `created`; 22 feature test HTTP |
-| 03    | Builder katalog produk dan baris item dinamis    | next   | -         | -                                                                                                                                                       |
-| 04    | Diskon baris/global, kalkulasi proporsional, preview live | next | - | -                                                                                                                                                       |
-| 05    | Ubah Draft dan log                               | next   | -         | -                                                                                                                                                       |
+| Tiket | Judul                                                     | Status | Commit    | Verifikasi                                                                                                                                                        |
+| :---- | :-------------------------------------------------------- | :----- | :-------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 01    | Daftar dan detail Quotation (read-only)                   | done   | `5d422d6` | Menu sidebar kondisional, daftar + detail read-only sesuai `QuotationPolicy`, 403 tanpa izin; 20 feature test HTTP                                                |
+| 02    | Buat Draft minimal dan penomoran otomatis                 | done   | `3f78104` | Form create + store, validasi header/item, penomoran transaksional `QT/YYYY/MM/NNNN`, total BCMath, snapshot `tax_rate`, log `created`; 22 feature test HTTP      |
+| 03    | Builder katalog produk dan baris item dinamis             | done   | `ed2374a` | Katalog aktif non-terhapus tanpa `cost_price`, baris dinamis tambah/hapus/urut, snapshot produk server-side, item ad-hoc, multi-baris + total BCMath; 8 test HTTP |
+| 04    | Diskon baris/global, kalkulasi proporsional, preview live | next   | -         | -                                                                                                                                                                 |
+| 05    | Ubah Draft dan log                                        | next   | -         | -                                                                                                                                                                 |
 
 ## Status verifikasi akhir
 
-- `php artisan test --compact` → 203/203 lulus, 1555 assertions (PostgreSQL `db_qms_test`).
+- `php artisan test --compact` → 211/211 lulus, 1755 assertions (PostgreSQL `db_qms_test`).
 - `vendor/bin/pint --dirty` → bersih.
 - `composer types:check` (PHPStan) → 0 error.
 - `npm run types:check` (tsc) → 0 error.
@@ -48,5 +48,5 @@ Rangkuman tiket `.scratch/quotation-builder/issues/`. Spec: `.scratch/quotation-
 
 ## Limit yang diketahui
 
-1. Fase 3 PRD baru selesai tiket 01–02 (daftar/detail + buat Draft minimal); tiket 03–05, lalu Fase 4–5 (state machine, PDF) belum dikerjakan.
+1. Fase 3 PRD baru selesai tiket 01–03 (daftar/detail + builder katalog/baris item); tiket 04–05, lalu Fase 4–5 (state machine, PDF) belum dikerjakan.
 2. `README.md` menyebut `php artisan storage:link`; tanpa itu logo tersimpan tapi tidak tampil di browser.
