@@ -45,6 +45,9 @@ Route::middleware(['auth', 'verified'])
         Route::post('/{quotation}/submit', [QuotationController::class, 'submit'])->whereUuid('quotation')->name('submit');
         Route::post('/{quotation}/approve', [QuotationController::class, 'approve'])->whereUuid('quotation')->name('approve');
         Route::post('/{quotation}/reject', [QuotationController::class, 'reject'])->whereUuid('quotation')->name('reject');
+        Route::post('/{quotation}/send', [QuotationController::class, 'send'])->whereUuid('quotation')->name('send');
+        Route::post('/{quotation}/accept', [QuotationController::class, 'accept'])->whereUuid('quotation')->name('accept');
+        Route::post('/{quotation}/decline', [QuotationController::class, 'decline'])->whereUuid('quotation')->name('decline');
         Route::get('/{quotation}', [QuotationController::class, 'show'])->whereUuid('quotation')->name('show');
     });
 

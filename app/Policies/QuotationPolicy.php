@@ -101,11 +101,23 @@ class QuotationPolicy
     }
 
     /**
+     * Determine if the user can mark the approved quotation as sent.
+     */
+    public function send(User $user, Quotation $quotation): bool
+    {
+        return $quotation->status === QuotationStatus::Approved
+            && $quotation->is_latest
+            && $user->hasAnyPermission(['quotations.manage.own', 'quotations.manage.all'])
+            && $this->ownsOrManagesAll($user, $quotation);
+    }
+
+    /**
      * Determine if the user can mark the quotation as accepted or declined.
      */
     public function close(User $user, Quotation $quotation): bool
     {
-        return $quotation->status !== QuotationStatus::Draft
+        return $quotation->status === QuotationStatus::Sent
+            && $quotation->is_latest
             && $user->hasPermissionTo('quotations.close')
             && $this->ownsOrManagesAll($user, $quotation);
     }

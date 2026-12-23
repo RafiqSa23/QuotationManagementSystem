@@ -57,6 +57,15 @@ class TransitionQuotationStatusAction
                     'approved_at' => null,
                     'rejection_reason' => $notes,
                 ],
+                QuotationStatus::Sent => [
+                    'sent_at' => now(),
+                ],
+                QuotationStatus::Accepted => [
+                    'accepted_at' => now(),
+                ],
+                QuotationStatus::Declined => [
+                    'accepted_at' => null,
+                ],
                 default => [],
             };
 

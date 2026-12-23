@@ -319,6 +319,69 @@ class QuotationController extends Controller
     }
 
     /**
+     * Mark an approved quotation as sent to the customer.
+     */
+    public function send(Request $request, Quotation $quotation): RedirectResponse
+    {
+        Gate::authorize('send', $quotation);
+
+        $this->transitions->execute(
+            $quotation,
+            QuotationStatus::Sent,
+            $request->user(),
+            null,
+            [],
+            $request->ip(),
+        );
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Quotation berhasil ditandai terkirim.']);
+
+        return to_route('quotations.show', $quotation);
+    }
+
+    /**
+     * Mark a sent quotation as accepted by the customer.
+     */
+    public function accept(Request $request, Quotation $quotation): RedirectResponse
+    {
+        Gate::authorize('close', $quotation);
+
+        $this->transitions->execute(
+            $quotation,
+            QuotationStatus::Accepted,
+            $request->user(),
+            null,
+            [],
+            $request->ip(),
+        );
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Quotation berhasil ditandai diterima.']);
+
+        return to_route('quotations.show', $quotation);
+    }
+
+    /**
+     * Mark a sent quotation as declined by the customer.
+     */
+    public function decline(Request $request, Quotation $quotation): RedirectResponse
+    {
+        Gate::authorize('close', $quotation);
+
+        $this->transitions->execute(
+            $quotation,
+            QuotationStatus::Declined,
+            $request->user(),
+            null,
+            [],
+            $request->ip(),
+        );
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Quotation berhasil ditandai ditolak.']);
+
+        return to_route('quotations.show', $quotation);
+    }
+
+    /**
      * Store a new draft quotation with an automatic document number.
      */
     public function store(Request $request): RedirectResponse
@@ -428,6 +491,8 @@ class QuotationController extends Controller
             'canUpdate' => Gate::allows('update', $quotation),
             'canSubmit' => Gate::allows('submit', $quotation),
             'canApprove' => Gate::allows('approve', $quotation),
+            'canSend' => Gate::allows('send', $quotation),
+            'canClose' => Gate::allows('close', $quotation),
             'quotation' => [
                 'uuid' => $quotation->uuid,
                 'quotation_number' => $quotation->quotation_number,

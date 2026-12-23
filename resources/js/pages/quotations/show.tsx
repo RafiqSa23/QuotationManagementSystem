@@ -6,10 +6,13 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { formatDate, formatDateTime, formatMoney } from '@/lib/format';
 import {
+    accept as quotationsAccept,
     approve as quotationsApprove,
+    decline as quotationsDecline,
     edit as quotationsEdit,
     index as quotationsIndex,
     reject as quotationsReject,
+    send as quotationsSend,
     show as quotationsShow,
     submit as quotationsSubmit,
 } from '@/routes/quotations';
@@ -82,11 +85,15 @@ export default function QuotationsShow({
     canUpdate,
     canSubmit,
     canApprove,
+    canSend,
+    canClose,
 }: {
     quotation: QuotationDetail;
     canUpdate: boolean;
     canSubmit: boolean;
     canApprove: boolean;
+    canSend: boolean;
+    canClose: boolean;
 }) {
     return (
         <>
@@ -123,6 +130,44 @@ export default function QuotationsShow({
                                     </Button>
                                 )}
                             </Form>
+                        )}
+                        {canSend && (
+                            <Form {...quotationsSend.form(quotation.uuid)}>
+                                {({ processing }) => (
+                                    <Button type="submit" disabled={processing}>
+                                        Send
+                                    </Button>
+                                )}
+                            </Form>
+                        )}
+                        {canClose && (
+                            <>
+                                <Form
+                                    {...quotationsAccept.form(quotation.uuid)}
+                                >
+                                    {({ processing }) => (
+                                        <Button
+                                            type="submit"
+                                            disabled={processing}
+                                        >
+                                            Accepted
+                                        </Button>
+                                    )}
+                                </Form>
+                                <Form
+                                    {...quotationsDecline.form(quotation.uuid)}
+                                >
+                                    {({ processing }) => (
+                                        <Button
+                                            type="submit"
+                                            variant="outline"
+                                            disabled={processing}
+                                        >
+                                            Declined
+                                        </Button>
+                                    )}
+                                </Form>
+                            </>
                         )}
                         <Button variant="outline" asChild>
                             <Link href={quotationsIndex()}>Kembali</Link>
