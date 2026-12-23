@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { formatDate, formatMoney } from '@/lib/format';
 import {
+    edit as quotationsEdit,
     index as quotationsIndex,
     show as quotationsShow,
 } from '@/routes/quotations';
@@ -61,8 +62,10 @@ function hasAmount(value: string): boolean {
 
 export default function QuotationsShow({
     quotation,
+    canUpdate,
 }: {
     quotation: QuotationDetail;
+    canUpdate: boolean;
 }) {
     return (
         <>
@@ -74,9 +77,18 @@ export default function QuotationsShow({
                         title={quotation.quotation_number}
                         description="Detail Quotation dan snapshot item yang tersimpan."
                     />
-                    <Button variant="outline" asChild>
-                        <Link href={quotationsIndex()}>Kembali</Link>
-                    </Button>
+                    <div className="flex flex-wrap gap-2">
+                        {canUpdate && (
+                            <Button asChild>
+                                <Link href={quotationsEdit(quotation.uuid).url}>
+                                    Ubah
+                                </Link>
+                            </Button>
+                        )}
+                        <Button variant="outline" asChild>
+                            <Link href={quotationsIndex()}>Kembali</Link>
+                        </Button>
+                    </div>
                 </div>
 
                 <div className="grid gap-4 md:grid-cols-2">

@@ -40,6 +40,8 @@ Route::middleware(['auth', 'verified'])
         Route::get('/', [QuotationController::class, 'index'])->name('index');
         Route::get('/create', [QuotationController::class, 'create'])->name('create');
         Route::post('/', [QuotationController::class, 'store'])->name('store');
+        Route::get('/{quotation}/edit', [QuotationController::class, 'edit'])->whereUuid('quotation')->name('edit');
+        Route::match(['put', 'patch'], '/{quotation}', [QuotationController::class, 'update'])->whereUuid('quotation')->name('update');
         Route::get('/{quotation}', [QuotationController::class, 'show'])->whereUuid('quotation')->name('show');
     });
 

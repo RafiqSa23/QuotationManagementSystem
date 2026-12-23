@@ -8,10 +8,12 @@ use App\Models\Customer;
 use App\Models\Product;
 use App\Models\Quotation;
 use App\Models\QuotationItem;
+use App\Models\User;
 use App\Services\DocumentNumberGenerator;
 use App\Services\QuotationCalculatorService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
@@ -55,6 +57,7 @@ class QuotationController extends Controller
                 'status' => $quotation->status->value,
                 'status_label' => $quotation->status->label(),
                 'grand_total' => $quotation->grand_total,
+                'canUpdate' => $user->can('update', $quotation),
             ])
             ->values();
 
@@ -74,42 +77,148 @@ class QuotationController extends Controller
         $user = $request->user();
         $profile = CompanyProfile::query()->first();
 
-        $customers = Customer::query()
-            ->when(
-                ! $user->hasPermissionTo('customers.view.all'),
-                fn ($query) => $query->where('sales_owner_id', $user->id),
-            )
-            ->orderBy('company_name')
-            ->get()
-            ->map(fn (Customer $customer) => [
-                'id' => $customer->id,
-                'company_name' => $customer->company_name,
-                'default_payment_terms' => $customer->default_payment_terms,
-            ])
-            ->values();
-
-        $products = Product::query()
-            ->whereNull('deleted_at')
-            ->where('is_active', true)
-            ->orderBy('name')
-            ->get()
-            ->map(fn (Product $product) => [
-                'id' => $product->id,
-                'sku' => $product->sku,
-                'name' => $product->name,
-                'description' => $product->description,
-                'unit' => $product->unit,
-                'base_price' => $product->base_price,
-                'is_taxable' => $product->is_taxable,
-            ])
-            ->values();
-
         return Inertia::render('quotations/create', [
-            'customers' => $customers,
-            'products' => $products,
+            'customers' => $this->customersForForm($user),
+            'products' => $this->productsForForm(),
             'defaultTerms' => $profile?->default_terms,
             'taxRate' => $this->numericString($profile instanceof CompanyProfile ? $profile->default_tax_rate : '11.00'),
         ]);
+    }
+
+    /**
+     * Show the form for editing an existing draft quotation.
+     */
+    public function edit(Request $request, Quotation $quotation): Response
+    {
+        Gate::authorize('update', $quotation);
+
+        $quotation->load([
+            'items' => fn ($query) => $query->orderBy('sort_order')->orderBy('id'),
+        ]);
+
+        return Inertia::render('quotations/edit', [
+            'quotation' => [
+                'uuid' => $quotation->uuid,
+                'quotation_number' => $quotation->quotation_number,
+                'customer_id' => $quotation->customer_id,
+                'quotation_date' => $quotation->quotation_date->toDateString(),
+                'valid_until' => $quotation->valid_until->toDateString(),
+                'payment_terms' => $quotation->payment_terms,
+                'terms_and_conditions' => $quotation->terms_and_conditions ?? '',
+                'discount_type' => $quotation->discount_type,
+                'discount_value' => $quotation->discount_value,
+                'items' => $quotation->items->map(fn (QuotationItem $item) => [
+                    'product_id' => $item->product_id,
+                    'item_name' => $item->item_name,
+                    'description' => $item->description ?? '',
+                    'unit' => $item->unit,
+                    'quantity' => $item->quantity,
+                    'unit_price' => $item->unit_price,
+                    'discount_type' => $item->discount_type,
+                    'discount_value' => $item->discount_value,
+                    'is_taxable' => $item->is_taxable,
+                ])->values(),
+            ],
+            'customers' => $this->customersForForm($request->user()),
+            'products' => $this->productsForForm(),
+            'taxRate' => $this->numericString($quotation->tax_rate),
+        ]);
+    }
+
+    /**
+     * Replace a draft quotation's editable fields and all of its item rows.
+     */
+    public function update(Request $request, Quotation $quotation): RedirectResponse
+    {
+        Gate::authorize('update', $quotation);
+
+        $existingItems = $quotation->items()
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get();
+        $data = $request->validate($this->rules($request, $existingItems));
+        $customer = Customer::query()->whereKey($data['customer_id'])->first();
+
+        if (! $customer instanceof Customer) {
+            throw ValidationException::withMessages([
+                'customer_id' => 'Customer tidak ditemukan.',
+            ]);
+        }
+
+        if ($request->user()->cannot('view', $customer)) {
+            throw ValidationException::withMessages([
+                'customer_id' => 'Customer tidak dapat dipilih.',
+            ]);
+        }
+
+        $taxRate = $this->numericString($quotation->tax_rate);
+        $snapshots = $existingItems
+            ->filter(fn (QuotationItem $item) => $item->product_id !== null)
+            ->keyBy('product_id')
+            ->map(fn (QuotationItem $item) => [
+                'name' => $item->item_name,
+                'description' => $item->description,
+                'unit' => $item->unit,
+                'base_price' => $item->unit_price,
+                'is_taxable' => $item->is_taxable,
+            ])
+            ->all();
+        $resolvedItems = $this->resolveItems($data['items'], $this->productsForItems($data['items']), $snapshots);
+        $discountType = (string) ($data['discount_type'] ?? 'fixed');
+        $discountValue = $this->numericString($data['discount_value'] ?? '0');
+        $calculated = $this->calculator->calculate($resolvedItems, $discountType, $discountValue, $taxRate);
+        $preparedItems = [];
+
+        foreach ($resolvedItems as $index => $item) {
+            $preparedItems[] = [
+                ...$item,
+                ...$calculated['items'][$index],
+            ];
+        }
+
+        DB::transaction(function () use (
+            $request,
+            $quotation,
+            $customer,
+            $data,
+            $preparedItems,
+            $discountType,
+            $discountValue,
+            $calculated,
+        ) {
+            $quotation->update([
+                'customer_id' => $customer->id,
+                'quotation_date' => $data['quotation_date'],
+                'valid_until' => $data['valid_until'],
+                'payment_terms' => $data['payment_terms'],
+                'terms_and_conditions' => $data['terms_and_conditions'] ?? null,
+                'subtotal' => $calculated['subtotal'],
+                'discount_type' => $discountType,
+                'discount_value' => $discountValue,
+                'discount_amount' => $calculated['discount_amount'],
+                'dpp_amount' => $calculated['dpp_amount'],
+                'tax_amount' => $calculated['tax_amount'],
+                'grand_total' => $calculated['grand_total'],
+            ]);
+
+            $quotation->items()->delete();
+
+            foreach ($preparedItems as $item) {
+                $quotation->items()->create($item);
+            }
+
+            $quotation->logs()->create([
+                'user_id' => $request->user()->id,
+                'action' => 'updated',
+                'from_status' => QuotationStatus::Draft->value,
+                'to_status' => QuotationStatus::Draft->value,
+                'ip_address' => $request->ip(),
+            ]);
+        });
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Quotation berhasil diperbarui.']);
+
+        return to_route('quotations.show', $quotation);
     }
 
     /**
@@ -218,6 +327,7 @@ class QuotationController extends Controller
         ]);
 
         return Inertia::render('quotations/show', [
+            'canUpdate' => Gate::allows('update', $quotation),
             'quotation' => [
                 'uuid' => $quotation->uuid,
                 'quotation_number' => $quotation->quotation_number,
@@ -264,12 +374,67 @@ class QuotationController extends Controller
     }
 
     /**
-     * Validation rules for creating a draft quotation.
+     * @return array<int, array<string, mixed>>
+     */
+    protected function customersForForm(User $user): array
+    {
+        return Customer::query()
+            ->when(
+                ! $user->hasPermissionTo('customers.view.all'),
+                fn ($query) => $query->where('sales_owner_id', $user->id),
+            )
+            ->orderBy('company_name')
+            ->get()
+            ->map(fn (Customer $customer) => [
+                'id' => $customer->id,
+                'company_name' => $customer->company_name,
+                'default_payment_terms' => $customer->default_payment_terms,
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    protected function productsForForm(): array
+    {
+        return Product::query()
+            ->whereNull('deleted_at')
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get()
+            ->map(fn (Product $product) => [
+                'id' => $product->id,
+                'sku' => $product->sku,
+                'name' => $product->name,
+                'description' => $product->description,
+                'unit' => $product->unit,
+                'base_price' => $product->base_price,
+                'is_taxable' => $product->is_taxable,
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Validation rules for creating or updating a draft quotation.
      *
+     * @param  Collection<int, QuotationItem>|null  $existingItems
      * @return array<string, mixed>
      */
-    protected function rules(Request $request): array
+    protected function rules(Request $request, $existingItems = null): array
     {
+        $existingProductCounts = [];
+
+        if ($existingItems !== null) {
+            foreach ($existingItems as $existingItem) {
+                if ($existingItem->product_id !== null) {
+                    $id = (int) $existingItem->product_id;
+                    $existingProductCounts[$id] = ($existingProductCounts[$id] ?? 0) + 1;
+                }
+            }
+        }
         $quantityRules = [
             'required',
             'numeric',
@@ -314,6 +479,8 @@ class QuotationController extends Controller
             return $rules;
         }
 
+        $seenProductCounts = [];
+
         foreach ($items as $index => $item) {
             $prefix = "items.{$index}.";
             $productId = is_array($item) ? ($item['product_id'] ?? null) : null;
@@ -324,13 +491,22 @@ class QuotationController extends Controller
                 $itemDiscountValueRules[] = 'max:100';
             }
 
-            $rules[$prefix.'product_id'] = [
-                'nullable',
-                'integer',
-                Rule::exists('products', 'id')
-                    ->whereNull('deleted_at')
-                    ->where('is_active', true),
-            ];
+            $canUseSnapshot = false;
+            if ($isCatalogItem) {
+                $productKey = (int) $productId;
+                $seenProductCounts[$productKey] = ($seenProductCounts[$productKey] ?? 0) + 1;
+                $canUseSnapshot = $seenProductCounts[$productKey] <= ($existingProductCounts[$productKey] ?? 0);
+            }
+
+            $rules[$prefix.'product_id'] = $canUseSnapshot
+                ? ['nullable', 'integer']
+                : [
+                    'nullable',
+                    'integer',
+                    Rule::exists('products', 'id')
+                        ->whereNull('deleted_at')
+                        ->where('is_active', true),
+                ];
             $rules[$prefix.'quantity'] = $quantityRules;
             $rules[$prefix.'discount_type'] = ['sometimes', ...$discountTypeRules];
             $rules[$prefix.'discount_value'] = ['sometimes', 'required', ...$itemDiscountValueRules];
@@ -390,6 +566,7 @@ class QuotationController extends Controller
      *
      * @param  array<int, array<string, mixed>>  $items
      * @param  array<int, Product>  $products
+     * @param  array<int, array{name: string, description: string|null, unit: string, base_price: string, is_taxable: bool}>  $snapshots
      * @return array<int, array{
      *     product_id: int|null,
      *     sort_order: int,
@@ -403,7 +580,7 @@ class QuotationController extends Controller
      *     is_taxable: bool
      * }>
      */
-    protected function resolveItems(array $items, array $products): array
+    protected function resolveItems(array $items, array $products, array $snapshots = []): array
     {
         $resolved = [];
 
@@ -411,20 +588,28 @@ class QuotationController extends Controller
             $productId = $item['product_id'] ?? null;
 
             if ($productId !== null && $productId !== '') {
+                $snapshot = $snapshots[(int) $productId] ?? null;
                 $product = $products[(int) $productId] ?? null;
 
-                if (! $product instanceof Product) {
+                if (is_array($snapshot)) {
+                    $snapshotProductId = (int) $productId;
+                    $itemName = $snapshot['name'];
+                    $description = $snapshot['description'];
+                    $unit = $snapshot['unit'];
+                    $unitPrice = $this->numericString($snapshot['base_price']);
+                    $isTaxable = $snapshot['is_taxable'];
+                } elseif ($product instanceof Product) {
+                    $snapshotProductId = $product->id;
+                    $itemName = $product->name;
+                    $description = $product->description;
+                    $unit = $product->unit;
+                    $unitPrice = $this->numericString($product->base_price);
+                    $isTaxable = $product->is_taxable;
+                } else {
                     throw ValidationException::withMessages([
                         "items.{$index}.product_id" => 'Produk tidak dapat dipilih.',
                     ]);
                 }
-
-                $snapshotProductId = $product->id;
-                $itemName = $product->name;
-                $description = $product->description;
-                $unit = $product->unit;
-                $unitPrice = $this->numericString($product->base_price);
-                $isTaxable = $product->is_taxable;
             } else {
                 $snapshotProductId = null;
                 $itemName = (string) ($item['item_name'] ?? '');

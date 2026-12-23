@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { formatDate, formatMoney } from '@/lib/format';
 import {
     create as quotationsCreate,
+    edit as quotationsEdit,
     index as quotationsIndex,
     show as quotationsShow,
 } from '@/routes/quotations';
@@ -19,6 +20,7 @@ type QuotationRow = {
     status: string;
     status_label: string;
     grand_total: string;
+    canUpdate: boolean;
 };
 
 export default function QuotationsIndex({
@@ -65,6 +67,9 @@ export default function QuotationsIndex({
                                     <th className="p-3 text-right font-medium">
                                         Grand Total
                                     </th>
+                                    <th className="p-3 text-right font-medium">
+                                        Aksi
+                                    </th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y">
@@ -98,6 +103,25 @@ export default function QuotationsIndex({
                                         </td>
                                         <td className="p-3 text-right">
                                             {formatMoney(quotation.grand_total)}
+                                        </td>
+                                        <td className="p-3 text-right">
+                                            {quotation.canUpdate && (
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    asChild
+                                                >
+                                                    <Link
+                                                        href={
+                                                            quotationsEdit(
+                                                                quotation.uuid,
+                                                            ).url
+                                                        }
+                                                    >
+                                                        Ubah
+                                                    </Link>
+                                                </Button>
+                                            )}
                                         </td>
                                     </tr>
                                 ))}
