@@ -48,6 +48,8 @@ Route::middleware(['auth', 'verified'])
         Route::post('/{quotation}/send', [QuotationController::class, 'send'])->whereUuid('quotation')->name('send');
         Route::post('/{quotation}/accept', [QuotationController::class, 'accept'])->whereUuid('quotation')->name('accept');
         Route::post('/{quotation}/decline', [QuotationController::class, 'decline'])->whereUuid('quotation')->name('decline');
+        Route::post('/{quotation}/revise', [QuotationController::class, 'revise'])->whereUuid('quotation')->name('revise');
+        Route::post('/{quotation}/clone', [QuotationController::class, 'clone'])->whereUuid('quotation')->name('clone');
         Route::get('/{quotation}', [QuotationController::class, 'show'])->whereUuid('quotation')->name('show');
     });
 

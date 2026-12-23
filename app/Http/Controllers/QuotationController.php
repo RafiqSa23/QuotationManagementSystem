@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\CloneQuotationAction;
+use App\Actions\CreateQuotationRevisionAction;
 use App\Actions\TransitionQuotationStatusAction;
 use App\Enums\QuotationStatus;
 use App\Models\CompanyProfile;
@@ -30,6 +32,8 @@ class QuotationController extends Controller
         private DocumentNumberGenerator $numbers,
         private QuotationCalculatorService $calculator,
         private TransitionQuotationStatusAction $transitions,
+        private CreateQuotationRevisionAction $revisions,
+        private CloneQuotationAction $clones,
     ) {}
 
     /**
@@ -40,6 +44,7 @@ class QuotationController extends Controller
         Gate::authorize('viewAny', Quotation::class);
 
         $user = $request->user();
+        $canCreate = $user->can('create', Quotation::class);
 
         $quotations = Quotation::query()
             ->with('customer')
@@ -60,7 +65,11 @@ class QuotationController extends Controller
                 'status' => $quotation->status->value,
                 'status_label' => $quotation->status->label(),
                 'grand_total' => $quotation->grand_total,
+                'revision_number' => $quotation->revision_number,
+                'is_latest' => $quotation->is_latest,
                 'canUpdate' => $user->can('update', $quotation),
+                'canRevise' => $user->can('revise', $quotation),
+                'canClone' => $canCreate && $user->can('view', $quotation),
             ])
             ->values();
 
@@ -382,6 +391,65 @@ class QuotationController extends Controller
     }
 
     /**
+     * Create a new draft revision from the latest eligible quotation.
+     */
+    public function revise(Request $request, Quotation $quotation): RedirectResponse
+    {
+        Gate::authorize('revise', $quotation);
+
+        $revision = $this->revisions->execute(
+            $quotation,
+            $request->user(),
+            $request->ip(),
+        );
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Revisi Quotation berhasil dibuat.']);
+
+        return to_route('quotations.edit', $revision);
+    }
+
+    /**
+     * Clone a visible quotation into a new draft with a fresh document number.
+     */
+    public function clone(Request $request, Quotation $quotation): RedirectResponse
+    {
+        Gate::authorize('create', Quotation::class);
+        Gate::authorize('view', $quotation);
+
+        $data = $request->validate([
+            'customer_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('customers', 'id')->whereNull('deleted_at'),
+            ],
+            'quotation_date' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+
+        $customerId = isset($data['customer_id'])
+            ? (int) $data['customer_id']
+            : $quotation->customer_id;
+        $customer = Customer::query()->find($customerId);
+
+        if (! $customer instanceof Customer || $request->user()->cannot('view', $customer)) {
+            throw ValidationException::withMessages([
+                'customer_id' => 'Customer tidak dapat dipilih.',
+            ]);
+        }
+
+        $clone = $this->clones->execute(
+            $quotation,
+            $request->user(),
+            $customer->id,
+            $data['quotation_date'] ?? null,
+            $request->ip(),
+        );
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Quotation berhasil di-clone.']);
+
+        return to_route('quotations.show', $clone);
+    }
+
+    /**
      * Store a new draft quotation with an automatic document number.
      */
     public function store(Request $request): RedirectResponse
@@ -477,15 +545,46 @@ class QuotationController extends Controller
     /**
      * Show a read-only quotation with its snapshot items and stored totals.
      */
-    public function show(Quotation $quotation): Response
+    public function show(Request $request, Quotation $quotation): Response
     {
         Gate::authorize('view', $quotation);
 
         $quotation->load([
             'customer',
+            'root',
+            'parent',
             'items' => fn ($query) => $query->orderBy('sort_order')->orderBy('id'),
             'logs' => fn ($query) => $query->with('user:id,name')->orderBy('id'),
         ]);
+
+        $canClone = Gate::allows('create', Quotation::class)
+            && Gate::allows('view', $quotation);
+        $rootId = $quotation->root_quotation_id ?? $quotation->id;
+        $revisionChain = Quotation::query()
+            ->where('id', $rootId)
+            ->orWhere('root_quotation_id', $rootId)
+            ->orderBy('revision_number')
+            ->orderBy('id')
+            ->get()
+            ->filter(fn (Quotation $member) => $request->user()->can('view', $member))
+            ->map(fn (Quotation $member) => [
+                'uuid' => $member->uuid,
+                'quotation_number' => $member->quotation_number,
+                'revision_number' => $member->revision_number,
+                'status' => $member->status->value,
+                'status_label' => $member->status->label(),
+                'is_latest' => $member->is_latest,
+            ])
+            ->values();
+        $customers = $canClone ? $this->customersForForm($request->user()) : [];
+
+        if ($canClone && ! collect($customers)->contains('id', $quotation->customer_id)) {
+            array_unshift($customers, [
+                'id' => $quotation->customer_id,
+                'company_name' => $quotation->customer->company_name ?? '-',
+                'default_payment_terms' => $quotation->customer->default_payment_terms ?? null,
+            ]);
+        }
 
         return Inertia::render('quotations/show', [
             'canUpdate' => Gate::allows('update', $quotation),
@@ -493,15 +592,32 @@ class QuotationController extends Controller
             'canApprove' => Gate::allows('approve', $quotation),
             'canSend' => Gate::allows('send', $quotation),
             'canClose' => Gate::allows('close', $quotation),
+            'canRevise' => Gate::allows('revise', $quotation),
+            'canClone' => $canClone,
+            'customers' => $customers,
             'quotation' => [
                 'uuid' => $quotation->uuid,
                 'quotation_number' => $quotation->quotation_number,
+                'revision_number' => $quotation->revision_number,
+                'is_latest' => $quotation->is_latest,
+                'root_quotation_id' => $quotation->root_quotation_id,
+                'parent_quotation_id' => $quotation->parent_quotation_id,
+                'root_quotation' => $quotation->root && $request->user()->can('view', $quotation->root) ? [
+                    'uuid' => $quotation->root->uuid,
+                    'quotation_number' => $quotation->root->quotation_number,
+                ] : null,
+                'parent_quotation' => $quotation->parent && $request->user()->can('view', $quotation->parent) ? [
+                    'uuid' => $quotation->parent->uuid,
+                    'quotation_number' => $quotation->parent->quotation_number,
+                ] : null,
+                'revision_chain' => $revisionChain,
                 'status' => $quotation->status->value,
                 'status_label' => $quotation->status->label(),
                 'quotation_date' => $quotation->quotation_date->toDateString(),
                 'valid_until' => $quotation->valid_until->toDateString(),
                 'payment_terms' => $quotation->payment_terms,
                 'terms_and_conditions' => $quotation->terms_and_conditions,
+                'customer_id' => $quotation->customer_id,
                 'customer' => [
                     'company_name' => $quotation->customer?->company_name,
                     'pic_name' => $quotation->customer?->pic_name,

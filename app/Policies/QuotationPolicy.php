@@ -87,6 +87,7 @@ class QuotationPolicy
             QuotationStatus::Sent,
             QuotationStatus::Expired,
         ], true)
+            && $quotation->is_latest
             && $user->hasPermissionTo('quotations.revise')
             && $this->ownsOrManagesAll($user, $quotation);
     }

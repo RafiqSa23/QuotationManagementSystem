@@ -8,10 +8,12 @@ import { formatDate, formatDateTime, formatMoney } from '@/lib/format';
 import {
     accept as quotationsAccept,
     approve as quotationsApprove,
+    clone as quotationsClone,
     decline as quotationsDecline,
     edit as quotationsEdit,
     index as quotationsIndex,
     reject as quotationsReject,
+    revise as quotationsRevise,
     send as quotationsSend,
     show as quotationsShow,
     submit as quotationsSubmit,
@@ -43,15 +45,41 @@ type QuotationItemRow = {
     line_total: string;
 };
 
+type QuotationRevisionLink = {
+    uuid: string;
+    quotation_number: string;
+};
+
+type QuotationRevisionMember = QuotationRevisionLink & {
+    revision_number: number;
+    status: string;
+    status_label: string;
+    is_latest: boolean;
+};
+
+type QuotationCustomerOption = {
+    id: number;
+    company_name: string;
+    default_payment_terms: string | null;
+};
+
 type QuotationDetail = {
     uuid: string;
     quotation_number: string;
+    revision_number: number;
+    is_latest: boolean;
+    root_quotation_id: number | null;
+    parent_quotation_id: number | null;
+    root_quotation: QuotationRevisionLink | null;
+    parent_quotation: QuotationRevisionLink | null;
+    revision_chain: QuotationRevisionMember[];
     status: string;
     status_label: string;
     quotation_date: string;
     valid_until: string;
     payment_terms: string;
     terms_and_conditions: string | null;
+    customer_id: number;
     customer: QuotationCustomer;
     subtotal: string;
     discount_type: string;
@@ -87,6 +115,9 @@ export default function QuotationsShow({
     canApprove,
     canSend,
     canClose,
+    canRevise,
+    canClone,
+    customers,
 }: {
     quotation: QuotationDetail;
     canUpdate: boolean;
@@ -94,6 +125,9 @@ export default function QuotationsShow({
     canApprove: boolean;
     canSend: boolean;
     canClose: boolean;
+    canRevise: boolean;
+    canClone: boolean;
+    customers: QuotationCustomerOption[];
 }) {
     return (
         <>
@@ -169,6 +203,54 @@ export default function QuotationsShow({
                                 </Form>
                             </>
                         )}
+                        {canRevise && (
+                            <Form {...quotationsRevise.form(quotation.uuid)}>
+                                {({ processing }) => (
+                                    <Button
+                                        type="submit"
+                                        variant="outline"
+                                        disabled={processing}
+                                    >
+                                        Revision
+                                    </Button>
+                                )}
+                            </Form>
+                        )}
+                        {canClone && (
+                            <Form
+                                {...quotationsClone.form(quotation.uuid)}
+                                className="flex items-center gap-2"
+                            >
+                                {({ processing }) => (
+                                    <>
+                                        <select
+                                            name="customer_id"
+                                            defaultValue={String(
+                                                quotation.customer_id,
+                                            )}
+                                            aria-label="Customer clone"
+                                            className="h-9 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                                        >
+                                            {customers.map((customer) => (
+                                                <option
+                                                    key={customer.id}
+                                                    value={customer.id}
+                                                >
+                                                    {customer.company_name}
+                                                </option>
+                                            ))}
+                                        </select>
+                                        <Button
+                                            type="submit"
+                                            variant="outline"
+                                            disabled={processing}
+                                        >
+                                            Clone
+                                        </Button>
+                                    </>
+                                )}
+                            </Form>
+                        )}
                         <Button variant="outline" asChild>
                             <Link href={quotationsIndex()}>Kembali</Link>
                         </Button>
@@ -221,11 +303,67 @@ export default function QuotationsShow({
                     <section className="space-y-3 rounded-lg border p-4 text-sm">
                         <div className="flex items-center justify-between gap-2">
                             <h3 className="font-medium">Informasi dokumen</h3>
-                            <Badge variant="outline">
-                                {quotation.status_label}
-                            </Badge>
+                            <div className="flex flex-wrap gap-2">
+                                {quotation.revision_number > 0 && (
+                                    <Badge variant="secondary">
+                                        Revision {quotation.revision_number}
+                                    </Badge>
+                                )}
+                                {!quotation.is_latest && (
+                                    <Badge variant="outline">Arsip</Badge>
+                                )}
+                                <Badge variant="outline">
+                                    {quotation.status_label}
+                                </Badge>
+                            </div>
                         </div>
                         <dl className="grid gap-2">
+                            {quotation.parent_quotation && (
+                                <div className="flex justify-between gap-4">
+                                    <dt className="text-muted-foreground">
+                                        Revisi dari
+                                    </dt>
+                                    <dd>
+                                        <Link
+                                            href={
+                                                quotationsShow(
+                                                    quotation.parent_quotation
+                                                        .uuid,
+                                                ).url
+                                            }
+                                            className="font-mono underline-offset-4 hover:underline"
+                                        >
+                                            {
+                                                quotation.parent_quotation
+                                                    .quotation_number
+                                            }
+                                        </Link>
+                                    </dd>
+                                </div>
+                            )}
+                            {quotation.root_quotation && (
+                                <div className="flex justify-between gap-4">
+                                    <dt className="text-muted-foreground">
+                                        Dokumen root
+                                    </dt>
+                                    <dd>
+                                        <Link
+                                            href={
+                                                quotationsShow(
+                                                    quotation.root_quotation
+                                                        .uuid,
+                                                ).url
+                                            }
+                                            className="font-mono underline-offset-4 hover:underline"
+                                        >
+                                            {
+                                                quotation.root_quotation
+                                                    .quotation_number
+                                            }
+                                        </Link>
+                                    </dd>
+                                </div>
+                            )}
                             <div className="flex justify-between gap-4">
                                 <dt className="text-muted-foreground">
                                     Tanggal Quotation
@@ -405,6 +543,33 @@ export default function QuotationsShow({
                         </div>
                     </section>
                 </div>
+
+                <section className="space-y-3">
+                    <h3 className="font-medium">Rantai revisi</h3>
+                    <div className="flex flex-wrap gap-2">
+                        {quotation.revision_chain.map((member) => (
+                            <Link
+                                key={member.uuid}
+                                href={quotationsShow(member.uuid).url}
+                                className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm underline-offset-4 hover:underline ${
+                                    member.uuid === quotation.uuid
+                                        ? 'border-primary'
+                                        : ''
+                                }`}
+                            >
+                                <span className="font-mono">
+                                    {member.quotation_number}
+                                </span>
+                                <Badge variant="outline">
+                                    {member.status_label}
+                                </Badge>
+                                {member.is_latest && (
+                                    <Badge variant="secondary">Terbaru</Badge>
+                                )}
+                            </Link>
+                        ))}
+                    </div>
+                </section>
 
                 <section className="space-y-3">
                     <h3 className="font-medium">Riwayat log</h3>
