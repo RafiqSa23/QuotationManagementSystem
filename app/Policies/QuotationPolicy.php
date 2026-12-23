@@ -51,6 +51,7 @@ class QuotationPolicy
     public function update(User $user, Quotation $quotation): bool
     {
         return $quotation->status === QuotationStatus::Draft
+            && $quotation->is_latest
             && $this->ownsOrManagesAll($user, $quotation)
             && $user->hasAnyPermission(['quotations.manage.own', 'quotations.manage.all']);
     }
@@ -61,6 +62,7 @@ class QuotationPolicy
     public function submit(User $user, Quotation $quotation): bool
     {
         return $quotation->status === QuotationStatus::Draft
+            && $quotation->is_latest
             && $user->hasPermissionTo('quotations.submit')
             && $this->ownsOrManagesAll($user, $quotation);
     }

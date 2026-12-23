@@ -1,12 +1,17 @@
-import { Head, Link } from '@inertiajs/react';
+import { Form, Head, Link } from '@inertiajs/react';
 import Heading from '@/components/heading';
+import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { formatDate, formatMoney } from '@/lib/format';
+import { Label } from '@/components/ui/label';
+import { formatDate, formatDateTime, formatMoney } from '@/lib/format';
 import {
+    approve as quotationsApprove,
     edit as quotationsEdit,
     index as quotationsIndex,
+    reject as quotationsReject,
     show as quotationsShow,
+    submit as quotationsSubmit,
 } from '@/routes/quotations';
 
 type QuotationCustomer = {
@@ -54,6 +59,18 @@ type QuotationDetail = {
     tax_amount: string;
     grand_total: string;
     items: QuotationItemRow[];
+    logs: QuotationLogRow[];
+};
+
+type QuotationLogRow = {
+    id: number;
+    action: string;
+    from_status: string | null;
+    to_status: string | null;
+    notes: string | null;
+    ip_address: string | null;
+    user_name: string | null;
+    created_at: string | null;
 };
 
 function hasAmount(value: string): boolean {
@@ -63,9 +80,13 @@ function hasAmount(value: string): boolean {
 export default function QuotationsShow({
     quotation,
     canUpdate,
+    canSubmit,
+    canApprove,
 }: {
     quotation: QuotationDetail;
     canUpdate: boolean;
+    canSubmit: boolean;
+    canApprove: boolean;
 }) {
     return (
         <>
@@ -85,11 +106,71 @@ export default function QuotationsShow({
                                 </Link>
                             </Button>
                         )}
+                        {canSubmit && (
+                            <Form {...quotationsSubmit.form(quotation.uuid)}>
+                                {({ processing }) => (
+                                    <Button type="submit" disabled={processing}>
+                                        Submit
+                                    </Button>
+                                )}
+                            </Form>
+                        )}
+                        {canApprove && (
+                            <Form {...quotationsApprove.form(quotation.uuid)}>
+                                {({ processing }) => (
+                                    <Button type="submit" disabled={processing}>
+                                        Approve
+                                    </Button>
+                                )}
+                            </Form>
+                        )}
                         <Button variant="outline" asChild>
                             <Link href={quotationsIndex()}>Kembali</Link>
                         </Button>
                     </div>
                 </div>
+
+                {canApprove && (
+                    <Form
+                        {...quotationsReject.form(quotation.uuid)}
+                        className="space-y-3 rounded-lg border p-4"
+                    >
+                        {({ processing, errors }) => (
+                            <>
+                                <div className="space-y-1">
+                                    <h3 className="font-medium">
+                                        Tolak Quotation
+                                    </h3>
+                                    <p className="text-sm text-muted-foreground">
+                                        Alasan penolakan wajib diisi.
+                                    </p>
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="rejection_reason">
+                                        Alasan penolakan
+                                    </Label>
+                                    <textarea
+                                        id="rejection_reason"
+                                        name="rejection_reason"
+                                        rows={3}
+                                        required
+                                        className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                                    />
+                                    <InputError
+                                        message={errors.rejection_reason}
+                                    />
+                                </div>
+                                <Button
+                                    type="submit"
+                                    variant="destructive"
+                                    disabled={processing}
+                                >
+                                    Reject
+                                </Button>
+                            </>
+                        )}
+                    </Form>
+                )}
 
                 <div className="grid gap-4 md:grid-cols-2">
                     <section className="space-y-3 rounded-lg border p-4 text-sm">
@@ -279,6 +360,72 @@ export default function QuotationsShow({
                         </div>
                     </section>
                 </div>
+
+                <section className="space-y-3">
+                    <h3 className="font-medium">Riwayat log</h3>
+                    {quotation.logs.length === 0 ? (
+                        <p className="rounded-lg border p-6 text-sm text-muted-foreground">
+                            Belum ada riwayat log.
+                        </p>
+                    ) : (
+                        <div className="overflow-x-auto rounded-lg border">
+                            <table className="w-full text-sm">
+                                <thead className="border-b text-left text-muted-foreground">
+                                    <tr>
+                                        <th className="p-3 font-medium">
+                                            Waktu
+                                        </th>
+                                        <th className="p-3 font-medium">
+                                            Pengguna
+                                        </th>
+                                        <th className="p-3 font-medium">
+                                            Aksi
+                                        </th>
+                                        <th className="p-3 font-medium">
+                                            Status
+                                        </th>
+                                        <th className="p-3 font-medium">
+                                            Catatan
+                                        </th>
+                                        <th className="p-3 font-medium">IP</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y">
+                                    {quotation.logs.map((log) => (
+                                        <tr key={log.id}>
+                                            <td className="p-3 whitespace-nowrap">
+                                                {log.created_at
+                                                    ? formatDateTime(
+                                                          log.created_at,
+                                                      )
+                                                    : '-'}
+                                            </td>
+                                            <td className="p-3">
+                                                {log.user_name ?? 'Sistem'}
+                                            </td>
+                                            <td className="p-3">
+                                                <Badge variant="outline">
+                                                    {log.action}
+                                                </Badge>
+                                            </td>
+                                            <td className="p-3 whitespace-nowrap">
+                                                {log.from_status
+                                                    ? `${log.from_status} → ${log.to_status ?? '-'}`
+                                                    : (log.to_status ?? '-')}
+                                            </td>
+                                            <td className="p-3">
+                                                {log.notes || '-'}
+                                            </td>
+                                            <td className="p-3">
+                                                {log.ip_address ?? '-'}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </section>
             </div>
         </>
     );

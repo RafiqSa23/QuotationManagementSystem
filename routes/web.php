@@ -42,6 +42,9 @@ Route::middleware(['auth', 'verified'])
         Route::post('/', [QuotationController::class, 'store'])->name('store');
         Route::get('/{quotation}/edit', [QuotationController::class, 'edit'])->whereUuid('quotation')->name('edit');
         Route::match(['put', 'patch'], '/{quotation}', [QuotationController::class, 'update'])->whereUuid('quotation')->name('update');
+        Route::post('/{quotation}/submit', [QuotationController::class, 'submit'])->whereUuid('quotation')->name('submit');
+        Route::post('/{quotation}/approve', [QuotationController::class, 'approve'])->whereUuid('quotation')->name('approve');
+        Route::post('/{quotation}/reject', [QuotationController::class, 'reject'])->whereUuid('quotation')->name('reject');
         Route::get('/{quotation}', [QuotationController::class, 'show'])->whereUuid('quotation')->name('show');
     });
 

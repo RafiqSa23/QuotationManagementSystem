@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\TransitionQuotationStatusAction;
 use App\Enums\QuotationStatus;
 use App\Models\CompanyProfile;
 use App\Models\Customer;
 use App\Models\Product;
 use App\Models\Quotation;
 use App\Models\QuotationItem;
+use App\Models\QuotationLog;
 use App\Models\User;
 use App\Services\DocumentNumberGenerator;
 use App\Services\QuotationCalculatorService;
@@ -27,6 +29,7 @@ class QuotationController extends Controller
     public function __construct(
         private DocumentNumberGenerator $numbers,
         private QuotationCalculatorService $calculator,
+        private TransitionQuotationStatusAction $transitions,
     ) {}
 
     /**
@@ -222,6 +225,100 @@ class QuotationController extends Controller
     }
 
     /**
+     * Recalculate the draft totals on the server and submit it for approval.
+     */
+    public function submit(Request $request, Quotation $quotation): RedirectResponse
+    {
+        Gate::authorize('submit', $quotation);
+
+        DB::transaction(function () use ($request, $quotation) {
+            $locked = Quotation::query()
+                ->whereKey($quotation->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+            $items = $locked->items()
+                ->orderBy('sort_order')
+                ->orderBy('id')
+                ->get();
+            $calculated = $this->calculator->calculate(
+                $this->storedItemsForCalculation($items),
+                $locked->discount_type,
+                $this->numericString($locked->discount_value),
+                $this->numericString($locked->tax_rate),
+            );
+
+            foreach ($items as $index => $item) {
+                $item->update($calculated['items'][$index]);
+            }
+
+            $this->transitions->execute(
+                $locked,
+                QuotationStatus::Submitted,
+                $request->user(),
+                null,
+                [
+                    'subtotal' => $calculated['subtotal'],
+                    'discount_amount' => $calculated['discount_amount'],
+                    'dpp_amount' => $calculated['dpp_amount'],
+                    'tax_amount' => $calculated['tax_amount'],
+                    'grand_total' => $calculated['grand_total'],
+                ],
+                $request->ip(),
+            );
+        });
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Quotation berhasil diajukan.']);
+
+        return to_route('quotations.show', $quotation);
+    }
+
+    /**
+     * Approve a submitted quotation.
+     */
+    public function approve(Request $request, Quotation $quotation): RedirectResponse
+    {
+        Gate::authorize('approve', $quotation);
+
+        $this->transitions->execute(
+            $quotation,
+            QuotationStatus::Approved,
+            $request->user(),
+            null,
+            [],
+            $request->ip(),
+        );
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Quotation berhasil disetujui.']);
+
+        return to_route('quotations.show', $quotation);
+    }
+
+    /**
+     * Reject a submitted quotation with a required reason.
+     */
+    public function reject(Request $request, Quotation $quotation): RedirectResponse
+    {
+        Gate::authorize('approve', $quotation);
+
+        $data = $request->validate([
+            'rejection_reason' => ['required', 'string'],
+        ]);
+
+        $this->transitions->execute(
+            $quotation,
+            QuotationStatus::Rejected,
+            $request->user(),
+            $data['rejection_reason'],
+            [],
+            $request->ip(),
+        );
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Quotation berhasil ditolak.']);
+
+        return to_route('quotations.show', $quotation);
+    }
+
+    /**
      * Store a new draft quotation with an automatic document number.
      */
     public function store(Request $request): RedirectResponse
@@ -324,10 +421,13 @@ class QuotationController extends Controller
         $quotation->load([
             'customer',
             'items' => fn ($query) => $query->orderBy('sort_order')->orderBy('id'),
+            'logs' => fn ($query) => $query->with('user:id,name')->orderBy('id'),
         ]);
 
         return Inertia::render('quotations/show', [
             'canUpdate' => Gate::allows('update', $quotation),
+            'canSubmit' => Gate::allows('submit', $quotation),
+            'canApprove' => Gate::allows('approve', $quotation),
             'quotation' => [
                 'uuid' => $quotation->uuid,
                 'quotation_number' => $quotation->quotation_number,
@@ -368,6 +468,16 @@ class QuotationController extends Controller
                     'discount_amount' => $item->discount_amount,
                     'is_taxable' => $item->is_taxable,
                     'line_total' => $item->line_total,
+                ])->values(),
+                'logs' => $quotation->logs->map(fn (QuotationLog $log) => [
+                    'id' => $log->id,
+                    'action' => $log->action,
+                    'from_status' => $log->from_status,
+                    'to_status' => $log->to_status,
+                    'notes' => $log->notes,
+                    'ip_address' => $log->ip_address,
+                    'user_name' => $log->user?->name,
+                    'created_at' => $log->created_at->toIso8601String(),
                 ])->values(),
             ],
         ]);
@@ -559,6 +669,29 @@ class QuotationController extends Controller
             ->get()
             ->keyBy('id')
             ->all();
+    }
+
+    /**
+     * Prepare stored quotation item rows for server-side recalculation.
+     *
+     * @param  Collection<int, QuotationItem>  $items
+     * @return array<int, array{quantity: numeric-string, unit_price: numeric-string, discount_type: string, discount_value: numeric-string, is_taxable: bool}>
+     */
+    protected function storedItemsForCalculation(Collection $items): array
+    {
+        $prepared = [];
+
+        foreach ($items as $item) {
+            $prepared[] = [
+                'quantity' => $this->numericString($item->quantity),
+                'unit_price' => $this->numericString($item->unit_price),
+                'discount_type' => $item->discount_type,
+                'discount_value' => $this->numericString($item->discount_value),
+                'is_taxable' => $item->is_taxable,
+            ];
+        }
+
+        return $prepared;
     }
 
     /**
