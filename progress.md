@@ -45,10 +45,11 @@ Rangkuman tiket `.scratch/quotation-lifecycle/issues/`. Spec: `.scratch/quotatio
 | :---- | :------------------------------------------ | :----- | :-------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 01    | Submit, approve, dan reject Quotation Draft | done   | `2e325c6` | `TransitionQuotationStatusAction` transaksional + state machine, Policy `is_latest` untuk update/submit, rekalkulasi total saat submit, tombol aksi + form alasan + riwayat log di detail; 27 feature test HTTP (368 assertions) |
 | 02    | Send dan close Quotation                    | done   | `20e77bc` | Policy `send`/`close` dengan `is_latest` + kepemilikan, transisi `sent`/`accepted`/`declined` mengisi `sent_at`/`accepted_at` dan log, tombol aksi + toast detail; 8 feature test HTTP (329 assertions)                          |
+| 03    | Revision `-RevN` dan Clone                  | done   | `37ecc42` | Action revisi/clone transaksional, nomor `-RevN` tanpa `document_sequences`, arsip `is_latest=false` read-only, rantai revisi + tombol/marka UI, Clone lintas Customer; 24 feature test HTTP (619 assertions)                    |
 
 ## Status verifikasi akhir
 
-- `php artisan test --compact` → 269/269 lulus, 2873 assertions (PostgreSQL `db_qms_test`).
+- `php artisan test --compact` → 293/293 lulus, 3492 assertions (PostgreSQL `db_qms_test`).
 - `vendor/bin/pint --dirty` → bersih.
 - `composer types:check` (PHPStan) → 0 error.
 - `npm run types:check` (tsc) → 0 error.
@@ -57,5 +58,5 @@ Rangkuman tiket `.scratch/quotation-lifecycle/issues/`. Spec: `.scratch/quotatio
 
 ## Limit yang diketahui
 
-1. Fase 3 PRD selesai tiket 01-05; Fase 4 baru tiket 01-02 (submit/approve/reject, send/close), tiket 03-04 belum dikerjakan; Fase 5 (PDF) belum dikerjakan.
+1. Fase 3 PRD selesai tiket 01-05; Fase 4 baru tiket 01-03 (submit/approve/reject, send/close, revision/clone), tiket 04 (scheduler kedaluwarsa) belum dikerjakan; Fase 5 (PDF) belum dikerjakan.
 2. `README.md` menyebut `php artisan storage:link`; tanpa itu logo tersimpan tapi tidak tampil di browser.
