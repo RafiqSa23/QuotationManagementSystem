@@ -153,8 +153,6 @@ test('sales executive creates a draft with generated number, server totals, snap
                 'unit' => 'mandays',
                 'quantity' => '2',
                 'unit_price' => '500000',
-                'discount_type' => 'percentage',
-                'discount_value' => 99,
                 'line_total' => 1,
                 'is_taxable' => true,
             ],

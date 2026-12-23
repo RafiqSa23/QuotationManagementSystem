@@ -201,7 +201,7 @@ tax_amount       = dpp_amount × tax_rate / 100
 grand_total      = Σ net_i + tax_amount
 ```
 
-Contoh: baris kena PPN 1.000.000 + baris non-PPN 500.000, diskon global 150.000 → share 100.000 / 50.000; DPP = 900.000; PPN 11% = 99.000; grand total = 1.350.000.
+Contoh: baris kena PPN 1.000.000 + baris non-PPN 500.000, diskon global 150.000 → share 100.000 / 50.000; DPP = 900.000; PPN 11% = 99.000; grand total = (1.500.000 - 150.000) + 99.000 = 1.449.000.
 
 - Semua operasi `BCMath` skala 4; pembulatan _half-up_ ke 0 desimal saat menyimpan.
 - Nilai uang dari klien selalu dihitung ulang di server.

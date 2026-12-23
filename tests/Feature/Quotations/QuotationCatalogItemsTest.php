@@ -76,6 +76,7 @@ test('create form lists only active products and never exposes cost price', func
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('quotations/create')
+            ->where('taxRate', '11.00')
             ->has('products', 1)
             ->where('products.0.id', $active->id)
             ->where('products.0.name', 'Konsultasi Implementasi')

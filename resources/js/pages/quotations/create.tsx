@@ -13,11 +13,14 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { formatMoney } from '@/lib/format';
 import {
     create as quotationsCreate,
     index as quotationsIndex,
     store as quotationsStore,
 } from '@/routes/quotations';
+
+type DiscountType = 'percentage' | 'fixed';
 
 type CustomerOption = {
     id: number;
@@ -42,6 +45,8 @@ type QuotationItemForm = {
     unit: string;
     quantity: string;
     unit_price: string;
+    discount_type: DiscountType;
+    discount_value: string;
     is_taxable: boolean;
 };
 
@@ -51,10 +56,108 @@ type QuotationFormData = {
     valid_until: string;
     payment_terms: string;
     terms_and_conditions: string;
+    discount_type: DiscountType;
+    discount_value: string;
     items: QuotationItemForm[];
 };
 
 const ADHOC_VALUE = 'adhoc';
+const SCALE = 10000n;
+
+function parseDecimal(value: string): bigint {
+    const trimmed = value.trim();
+
+    if (!/^\d+(\.\d*)?$/.test(trimmed)) {
+        return 0n;
+    }
+
+    const [whole, fraction = ''] = trimmed.split('.');
+
+    return (
+        BigInt(whole || '0') * SCALE + BigInt((fraction + '0000').slice(0, 4))
+    );
+}
+
+function bcMultiply(left: bigint, right: bigint): bigint {
+    return (left * right) / SCALE;
+}
+
+function bcDivide(left: bigint, right: bigint): bigint {
+    return right === 0n ? 0n : (left * SCALE) / right;
+}
+
+function discountScaled(
+    base: bigint,
+    type: DiscountType,
+    value: bigint,
+): bigint {
+    return type === 'percentage'
+        ? bcDivide(bcMultiply(base, value), 100n * SCALE)
+        : value;
+}
+
+function roundMoney(value: bigint): bigint {
+    return ((value + 5000n) / 10000n) * SCALE;
+}
+
+function formatScaled(value: bigint): string {
+    return formatMoney((value / SCALE).toString());
+}
+
+function calculatePreview(data: QuotationFormData, taxRate: string) {
+    const lines = data.items.map((item) => {
+        const gross = bcMultiply(
+            parseDecimal(item.unit_price),
+            parseDecimal(item.quantity),
+        );
+        const discount = discountScaled(
+            gross,
+            item.discount_type,
+            parseDecimal(item.discount_value),
+        );
+
+        return {
+            lineTotal: gross - discount,
+            isTaxable: item.is_taxable,
+        };
+    });
+    const subtotal = lines.reduce((total, line) => total + line.lineTotal, 0n);
+    const globalDiscount = discountScaled(
+        subtotal,
+        data.discount_type,
+        parseDecimal(data.discount_value),
+    );
+    let dpp = 0n;
+    let netTotal = 0n;
+
+    for (const line of lines) {
+        const share =
+            subtotal === 0n
+                ? 0n
+                : bcDivide(
+                      bcMultiply(globalDiscount, line.lineTotal),
+                      subtotal,
+                  );
+        const net = line.lineTotal - share;
+
+        netTotal += net;
+
+        if (line.isTaxable) {
+            dpp += net;
+        }
+    }
+
+    const tax = bcDivide(bcMultiply(dpp, parseDecimal(taxRate)), 100n * SCALE);
+    const grandTotal = netTotal + tax;
+
+    return {
+        subtotal: formatScaled(roundMoney(subtotal)),
+        discount: formatScaled(roundMoney(globalDiscount)),
+        dpp: formatScaled(roundMoney(dpp)),
+        tax: formatScaled(roundMoney(tax)),
+        grandTotal: formatScaled(roundMoney(grandTotal)),
+    };
+}
 
 function emptyItem(): QuotationItemForm {
     return {
@@ -64,6 +167,8 @@ function emptyItem(): QuotationItemForm {
         unit: '',
         quantity: '1',
         unit_price: '0',
+        discount_type: 'fixed',
+        discount_value: '0',
         is_taxable: true,
     };
 }
@@ -72,10 +177,12 @@ export default function QuotationsCreate({
     customers,
     products,
     defaultTerms,
+    taxRate,
 }: {
     customers: CustomerOption[];
     products: ProductOption[];
     defaultTerms: string | null;
+    taxRate: string;
 }) {
     const { data, setData, post, processing, errors } =
         useForm<QuotationFormData>({
@@ -84,6 +191,8 @@ export default function QuotationsCreate({
             valid_until: '',
             payment_terms: '',
             terms_and_conditions: defaultTerms ?? '',
+            discount_type: 'fixed',
+            discount_value: '0',
             items: [emptyItem()],
         });
 
@@ -180,6 +289,8 @@ export default function QuotationsCreate({
         event.preventDefault();
         post(quotationsStore.url());
     };
+
+    const preview = calculatePreview(data, taxRate);
 
     return (
         <>
@@ -521,6 +632,77 @@ export default function QuotationsCreate({
                                     </div>
                                 </div>
 
+                                <div className="grid gap-4 md:grid-cols-2">
+                                    <div className="grid gap-2">
+                                        <Label
+                                            htmlFor={`items.${index}.discount_type`}
+                                        >
+                                            Tipe Discount
+                                        </Label>
+                                        <Select
+                                            value={item.discount_type}
+                                            onValueChange={(value) =>
+                                                updateItem(index, {
+                                                    discount_type:
+                                                        value as DiscountType,
+                                                })
+                                            }
+                                        >
+                                            <SelectTrigger
+                                                id={`items.${index}.discount_type`}
+                                            >
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="percentage">
+                                                    Persentase
+                                                </SelectItem>
+                                                <SelectItem value="fixed">
+                                                    Nominal
+                                                </SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                        <InputError
+                                            message={fieldError(
+                                                `items.${index}.discount_type`,
+                                            )}
+                                        />
+                                    </div>
+
+                                    <div className="grid gap-2">
+                                        <Label
+                                            htmlFor={`items.${index}.discount_value`}
+                                        >
+                                            Nilai Discount
+                                        </Label>
+                                        <Input
+                                            id={`items.${index}.discount_value`}
+                                            type="number"
+                                            min="0"
+                                            step="0.0001"
+                                            max={
+                                                item.discount_type ===
+                                                'percentage'
+                                                    ? 100
+                                                    : undefined
+                                            }
+                                            value={item.discount_value}
+                                            onChange={(event) =>
+                                                updateItem(index, {
+                                                    discount_value:
+                                                        event.target.value,
+                                                })
+                                            }
+                                            required
+                                        />
+                                        <InputError
+                                            message={fieldError(
+                                                `items.${index}.discount_value`,
+                                            )}
+                                        />
+                                    </div>
+                                </div>
+
                                 <div className="flex items-center gap-2">
                                     <Checkbox
                                         id={`items.${index}.is_taxable`}
@@ -546,6 +728,90 @@ export default function QuotationsCreate({
                             </div>
                         );
                     })}
+                </section>
+
+                <section className="space-y-4 rounded-lg border p-4">
+                    <h3 className="font-medium">Discount Global</h3>
+
+                    <div className="grid gap-4 md:grid-cols-2">
+                        <div className="grid gap-2">
+                            <Label htmlFor="discount_type">Tipe Discount</Label>
+                            <Select
+                                value={data.discount_type}
+                                onValueChange={(value) =>
+                                    setData(
+                                        'discount_type',
+                                        value as DiscountType,
+                                    )
+                                }
+                            >
+                                <SelectTrigger id="discount_type">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="percentage">
+                                        Persentase
+                                    </SelectItem>
+                                    <SelectItem value="fixed">
+                                        Nominal
+                                    </SelectItem>
+                                </SelectContent>
+                            </Select>
+                            <InputError message={errors.discount_type} />
+                        </div>
+
+                        <div className="grid gap-2">
+                            <Label htmlFor="discount_value">
+                                Nilai Discount
+                            </Label>
+                            <Input
+                                id="discount_value"
+                                type="number"
+                                min="0"
+                                step="0.0001"
+                                max={
+                                    data.discount_type === 'percentage'
+                                        ? 100
+                                        : undefined
+                                }
+                                value={data.discount_value}
+                                onChange={(event) =>
+                                    setData(
+                                        'discount_value',
+                                        event.target.value,
+                                    )
+                                }
+                                required
+                            />
+                            <InputError message={errors.discount_value} />
+                        </div>
+                    </div>
+                </section>
+
+                <section className="space-y-2 rounded-lg border p-4 text-sm">
+                    <h3 className="font-medium">Ringkasan</h3>
+                    <div className="flex justify-between gap-4">
+                        <span className="text-muted-foreground">Subtotal</span>
+                        <span>{preview.subtotal}</span>
+                    </div>
+                    <div className="flex justify-between gap-4">
+                        <span className="text-muted-foreground">Discount</span>
+                        <span>- {preview.discount}</span>
+                    </div>
+                    <div className="flex justify-between gap-4">
+                        <span className="text-muted-foreground">DPP</span>
+                        <span>{preview.dpp}</span>
+                    </div>
+                    <div className="flex justify-between gap-4">
+                        <span className="text-muted-foreground">
+                            PPN ({taxRate}%)
+                        </span>
+                        <span>{preview.tax}</span>
+                    </div>
+                    <div className="flex justify-between gap-4 border-t pt-2 font-medium">
+                        <span>Grand Total</span>
+                        <span>{preview.grandTotal}</span>
+                    </div>
                 </section>
 
                 <div className="flex justify-end">

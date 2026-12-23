@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Models\Quotation;
 use App\Models\QuotationItem;
 use App\Services\DocumentNumberGenerator;
+use App\Services\QuotationCalculatorService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -21,7 +22,10 @@ use Inertia\Response;
 
 class QuotationController extends Controller
 {
-    public function __construct(private DocumentNumberGenerator $numbers) {}
+    public function __construct(
+        private DocumentNumberGenerator $numbers,
+        private QuotationCalculatorService $calculator,
+    ) {}
 
     /**
      * List quotations the signed-in user is allowed to see.
@@ -104,6 +108,7 @@ class QuotationController extends Controller
             'customers' => $customers,
             'products' => $products,
             'defaultTerms' => $profile?->default_terms,
+            'taxRate' => $this->numericString($profile instanceof CompanyProfile ? $profile->default_tax_rate : '11.00'),
         ]);
     }
 
@@ -131,10 +136,33 @@ class QuotationController extends Controller
 
         $profile = CompanyProfile::query()->first();
         $taxRate = $this->numericString($profile instanceof CompanyProfile ? $profile->default_tax_rate : '11.00');
-        $prepared = $this->prepareItems($data['items'], $taxRate, $this->productsForItems($data['items']));
+        $resolvedItems = $this->resolveItems($data['items'], $this->productsForItems($data['items']));
+        $discountType = (string) ($data['discount_type'] ?? 'fixed');
+        $discountValue = $this->numericString($data['discount_value'] ?? '0');
+        $calculated = $this->calculator->calculate($resolvedItems, $discountType, $discountValue, $taxRate);
+        $preparedItems = [];
+
+        foreach ($resolvedItems as $index => $item) {
+            $preparedItems[] = [
+                ...$item,
+                ...$calculated['items'][$index],
+            ];
+        }
+
         [$year, $month] = array_map('intval', explode('-', $data['quotation_date']));
 
-        $quotation = DB::transaction(function () use ($request, $customer, $data, $prepared, $taxRate, $year, $month) {
+        $quotation = DB::transaction(function () use (
+            $request,
+            $customer,
+            $data,
+            $preparedItems,
+            $discountType,
+            $discountValue,
+            $calculated,
+            $taxRate,
+            $year,
+            $month,
+        ) {
             $quotation = Quotation::create([
                 'uuid' => (string) Str::uuid(),
                 'customer_id' => $customer->id,
@@ -147,17 +175,17 @@ class QuotationController extends Controller
                 'valid_until' => $data['valid_until'],
                 'payment_terms' => $data['payment_terms'],
                 'terms_and_conditions' => $data['terms_and_conditions'] ?? null,
-                'subtotal' => $prepared['subtotal'],
-                'discount_type' => 'fixed',
-                'discount_value' => '0.0000',
-                'discount_amount' => '0.0000',
-                'dpp_amount' => $prepared['dpp_amount'],
+                'subtotal' => $calculated['subtotal'],
+                'discount_type' => $discountType,
+                'discount_value' => $discountValue,
+                'discount_amount' => $calculated['discount_amount'],
+                'dpp_amount' => $calculated['dpp_amount'],
                 'tax_rate' => $taxRate,
-                'tax_amount' => $prepared['tax_amount'],
-                'grand_total' => $prepared['grand_total'],
+                'tax_amount' => $calculated['tax_amount'],
+                'grand_total' => $calculated['grand_total'],
             ]);
 
-            foreach ($prepared['items'] as $item) {
+            foreach ($preparedItems as $item) {
                 $quotation->items()->create($item);
             }
 
@@ -254,6 +282,17 @@ class QuotationController extends Controller
             'max:999999999999999.9999',
             'regex:/^\d+(\.\d{1,4})?$/',
         ];
+        $discountValueRules = [
+            'numeric',
+            'min:0',
+            'max:999999999999999.9999',
+            'regex:/^\d+(\.\d{1,4})?$/',
+        ];
+        $discountTypeRules = ['required', Rule::in(['percentage', 'fixed'])];
+        $globalDiscountValueRules = $discountValueRules;
+        if ($request->input('discount_type', 'fixed') === 'percentage') {
+            $globalDiscountValueRules[] = 'max:100';
+        }
 
         $rules = [
             'customer_id' => [
@@ -265,6 +304,8 @@ class QuotationController extends Controller
             'valid_until' => ['required', 'date_format:Y-m-d', 'after_or_equal:quotation_date'],
             'payment_terms' => ['required', 'string', 'max:150'],
             'terms_and_conditions' => ['nullable', 'string'],
+            'discount_type' => ['sometimes', ...$discountTypeRules],
+            'discount_value' => ['sometimes', 'required', ...$globalDiscountValueRules],
             'items' => ['required', 'array', 'list', 'min:1'],
         ];
 
@@ -277,6 +318,11 @@ class QuotationController extends Controller
             $prefix = "items.{$index}.";
             $productId = is_array($item) ? ($item['product_id'] ?? null) : null;
             $isCatalogItem = $productId !== null && $productId !== '';
+            $itemDiscountType = is_array($item) ? ($item['discount_type'] ?? 'fixed') : 'fixed';
+            $itemDiscountValueRules = $discountValueRules;
+            if ($itemDiscountType === 'percentage') {
+                $itemDiscountValueRules[] = 'max:100';
+            }
 
             $rules[$prefix.'product_id'] = [
                 'nullable',
@@ -286,6 +332,8 @@ class QuotationController extends Controller
                     ->where('is_active', true),
             ];
             $rules[$prefix.'quantity'] = $quantityRules;
+            $rules[$prefix.'discount_type'] = ['sometimes', ...$discountTypeRules];
+            $rules[$prefix.'discount_value'] = ['sometimes', 'required', ...$itemDiscountValueRules];
 
             if ($isCatalogItem) {
                 $rules[$prefix.'item_name'] = ['nullable', 'string', 'max:200'];
@@ -338,24 +386,26 @@ class QuotationController extends Controller
     }
 
     /**
-     * Calculate line totals and basic quotation totals using BCMath.
+     * Resolve submitted item rows into snapshot fields ready for calculation.
      *
      * @param  array<int, array<string, mixed>>  $items
-     * @param  numeric-string  $taxRate
      * @param  array<int, Product>  $products
-     * @return array{
-     *     items: array<int, array<string, mixed>>,
-     *     subtotal: numeric-string,
-     *     dpp_amount: numeric-string,
-     *     tax_amount: numeric-string,
-     *     grand_total: numeric-string
-     * }
+     * @return array<int, array{
+     *     product_id: int|null,
+     *     sort_order: int,
+     *     item_name: string,
+     *     description: string|null,
+     *     unit: string,
+     *     quantity: numeric-string,
+     *     unit_price: numeric-string,
+     *     discount_type: string,
+     *     discount_value: numeric-string,
+     *     is_taxable: bool
+     * }>
      */
-    protected function prepareItems(array $items, string $taxRate, array $products): array
+    protected function resolveItems(array $items, array $products): array
     {
-        $subtotal = '0.0000';
-        $dpp = '0.0000';
-        $preparedItems = [];
+        $resolved = [];
 
         foreach ($items as $index => $item) {
             $productId = $item['product_id'] ?? null;
@@ -377,61 +427,29 @@ class QuotationController extends Controller
                 $isTaxable = $product->is_taxable;
             } else {
                 $snapshotProductId = null;
-                $itemName = $item['item_name'] ?? '';
-                $description = $item['description'] ?? null;
-                $unit = $item['unit'] ?? '';
+                $itemName = (string) ($item['item_name'] ?? '');
+                $rawDescription = $item['description'] ?? null;
+                $description = is_string($rawDescription) ? $rawDescription : null;
+                $unit = (string) ($item['unit'] ?? '');
                 $unitPrice = $this->numericString($item['unit_price'] ?? null);
                 $isTaxable = filter_var($item['is_taxable'] ?? false, FILTER_VALIDATE_BOOLEAN);
             }
 
-            $quantity = $this->numericString($item['quantity'] ?? null);
-            $lineTotal = $this->money(bcmul($unitPrice, $quantity, 4));
-
-            $subtotal = bcadd($subtotal, $lineTotal, 4);
-
-            if ($isTaxable) {
-                $dpp = bcadd($dpp, $lineTotal, 4);
-            }
-
-            $preparedItems[] = [
+            $resolved[] = [
                 'product_id' => $snapshotProductId,
                 'sort_order' => $index + 1,
                 'item_name' => $itemName,
                 'description' => $description,
                 'unit' => $unit,
-                'quantity' => $quantity,
+                'quantity' => $this->numericString($item['quantity'] ?? null),
                 'unit_price' => $unitPrice,
-                'discount_type' => 'fixed',
-                'discount_value' => '0.0000',
-                'discount_amount' => '0.0000',
+                'discount_type' => (string) ($item['discount_type'] ?? 'fixed'),
+                'discount_value' => $this->numericString($item['discount_value'] ?? '0'),
                 'is_taxable' => $isTaxable,
-                'line_total' => $lineTotal,
             ];
         }
 
-        $taxAmount = $this->money(bcdiv(bcmul($dpp, $taxRate, 4), '100', 4));
-        $grandTotal = $this->money(bcadd($subtotal, $taxAmount, 4));
-
-        return [
-            'items' => $preparedItems,
-            'subtotal' => $subtotal,
-            'dpp_amount' => $dpp,
-            'tax_amount' => $taxAmount,
-            'grand_total' => $grandTotal,
-        ];
-    }
-
-    /**
-     * Round a non-negative BCMath amount half-up to whole rupiah, stored at scale 4.
-     *
-     * @param  numeric-string  $value
-     * @return numeric-string
-     */
-    protected function money(string $value): string
-    {
-        $rounded = bcadd($value, '0.5', 0);
-
-        return bcadd($rounded, '0', 4);
+        return $resolved;
     }
 
     /**
