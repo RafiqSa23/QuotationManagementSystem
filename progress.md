@@ -29,17 +29,25 @@ Rangkuman tiket `.scratch/master-data/issues/`. Spec: `.scratch/master-data/spec
 
 Rangkuman tiket `.scratch/quotation-builder/issues/`. Spec: `.scratch/quotation-builder/spec.md`.
 
-| Tiket | Judul                                                     | Status | Commit    | Verifikasi                                                                                                                                                        |
-| :---- | :-------------------------------------------------------- | :----- | :-------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 01    | Daftar dan detail Quotation (read-only)                   | done   | `5d422d6` | Menu sidebar kondisional, daftar + detail read-only sesuai `QuotationPolicy`, 403 tanpa izin; 20 feature test HTTP                                                |
-| 02    | Buat Draft minimal dan penomoran otomatis                 | done   | `3f78104` | Form create + store, validasi header/item, penomoran transaksional `QT/YYYY/MM/NNNN`, total BCMath, snapshot `tax_rate`, log `created`; 22 feature test HTTP      |
-| 03    | Builder katalog produk dan baris item dinamis             | done   | `ed2374a` | Katalog aktif non-terhapus tanpa `cost_price`, baris dinamis tambah/hapus/urut, snapshot produk server-side, item ad-hoc, multi-baris + total BCMath; 8 test HTTP |
-| 04    | Diskon baris/global, kalkulasi proporsional, preview live | done   | `73a21b7` | Service BCMath proporsional + diskon baris/global, validasi batas per kolom, preview live; 8 unit + 5 HTTP test                                                   |
+| Tiket | Judul                                                     | Status | Commit    | Verifikasi                                                                                                                                                                         |
+| :---- | :-------------------------------------------------------- | :----- | :-------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 01    | Daftar dan detail Quotation (read-only)                   | done   | `5d422d6` | Menu sidebar kondisional, daftar + detail read-only sesuai `QuotationPolicy`, 403 tanpa izin; 20 feature test HTTP                                                                 |
+| 02    | Buat Draft minimal dan penomoran otomatis                 | done   | `3f78104` | Form create + store, validasi header/item, penomoran transaksional `QT/YYYY/MM/NNNN`, total BCMath, snapshot `tax_rate`, log `created`; 22 feature test HTTP                       |
+| 03    | Builder katalog produk dan baris item dinamis             | done   | `ed2374a` | Katalog aktif non-terhapus tanpa `cost_price`, baris dinamis tambah/hapus/urut, snapshot produk server-side, item ad-hoc, multi-baris + total BCMath; 8 test HTTP                  |
+| 04    | Diskon baris/global, kalkulasi proporsional, preview live | done   | `73a21b7` | Service BCMath proporsional + diskon baris/global, validasi batas per kolom, preview live; 8 unit + 5 HTTP test                                                                    |
 | 05    | Ubah Draft, otorisasi kepemilikan, dan log updated        | done   | `7d13983` | Form edit prefilled + reuse builder, update transaksional ganti item/rekalkulasi, snapshot produk nonaktif/terhapus dipertahankan, 403 policy, log `updated`; 10 feature test HTTP |
+
+## Irisan 4: Quotation Lifecycle
+
+Rangkuman tiket `.scratch/quotation-lifecycle/issues/`. Spec: `.scratch/quotation-lifecycle/spec.md`.
+
+| Tiket | Judul                                       | Status | Commit    | Verifikasi                                                                                                                                                                                                                       |
+| :---- | :------------------------------------------ | :----- | :-------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 01    | Submit, approve, dan reject Quotation Draft | done   | `2e325c6` | `TransitionQuotationStatusAction` transaksional + state machine, Policy `is_latest` untuk update/submit, rekalkulasi total saat submit, tombol aksi + form alasan + riwayat log di detail; 27 feature test HTTP (368 assertions) |
 
 ## Status verifikasi akhir
 
-- `php artisan test --compact` → 234/234 lulus, 2176 assertions (PostgreSQL `db_qms_test`).
+- `php artisan test --compact` → 261/261 lulus, 2544 assertions (PostgreSQL `db_qms_test`).
 - `vendor/bin/pint --dirty` → bersih.
 - `composer types:check` (PHPStan) → 0 error.
 - `npm run types:check` (tsc) → 0 error.
@@ -48,5 +56,5 @@ Rangkuman tiket `.scratch/quotation-builder/issues/`. Spec: `.scratch/quotation-
 
 ## Limit yang diketahui
 
-1. Fase 3 PRD baru selesai tiket 01-05 (daftar/detail, builder katalog/item, diskon/kalkulasi, ubah Draft); Fase 4-5 (state machine, PDF) belum dikerjakan.
+1. Fase 3 PRD selesai tiket 01-05; Fase 4 baru tiket 01 (submit/approve/reject), tiket 02-04 belum dikerjakan; Fase 5 (PDF) belum dikerjakan.
 2. `README.md` menyebut `php artisan storage:link`; tanpa itu logo tersimpan tapi tidak tampil di browser.
