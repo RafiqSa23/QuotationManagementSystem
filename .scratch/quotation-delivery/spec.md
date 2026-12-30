@@ -1,5 +1,9 @@
 # Spec irisan 5: Export PDF & Verifikasi (Fase 5)
 
+**Type:** spec
+**Status:** ready-for-agent
+**Feature:** `quotation-delivery`
+
 ## Problem Statement
 
 Quotation yang sudah `Approved` atau `Sent` belum bisa diunduh sebagai dokumen resmi ber-kop surat perusahaan. Pengguna juga belum punya bukti akhir bahwa seluruh sisa MVP (Fase 3–5) berjalan sesuai PRD: test hijau, kualitas kode bersih, dokumen dan `progress.md` sinkron, serta perubahan ter-push.
@@ -42,7 +46,7 @@ Modul output dan penutup MVP sesuai MVP-06 dan checklist Fase 5:
 ## Implementation Decisions
 
 - **Ruang lingkup**: export PDF Fase 5 dan verifikasi penutup sisa MVP; tidak ada fitur baru di luar MVP-06 dan penyesuaian dokumentasi.
-- **Dependency**: menambah `spatie/laravel-pdf` sesuai PRD Fase 5 (disetujui melalui spec ini). Template PDF dirender dari Blade/HTML yang mengonsumsi data Quotation, item snapshot, dan profil perusahaan.
+- **Dependency**: menambah `spatie/laravel-pdf` dan driver `dompdf/dompdf` sesuai PRD Fase 5 (driver pure PHP dipilih agar tidak bergantung pada binary browser/CI). Template PDF dirender dari Blade/HTML yang mengonsumsi data Quotation, item snapshot, dan profil perusahaan. Konfigurasi default memakai driver `dompdf`, dengan opsi env untuk mengganti driver di lingkungan lain.
 - **Data profil perusahaan**: tabel tidak memiliki kolom snapshot profil pada `quotations`; PDF membaca `company_profiles` saat dirender (kecuali angka dan `tax_rate` yang tetap dari dokumen). Bila perlu, catatan "disalin ke dokumen" di dokumen skema/ERD diselaraskan pada tiket verifikasi agar merujuk pada `tax_rate` dan data dokumen yang benar-benar disimpan.
 - **Otorisasi export**: `QuotationPolicy::export` mensyaratkan izin `quotations.export`, status Quotation `Approved` atau `Sent`, dan hak akses dokumen: Sales Executive hanya miliknya (`created_by`), Sales Manager/Admin/Director/Finance seluruh Quotation, Sales Admin hanya miliknya (`created_by`, mengikuti `quotations.view.own` yang sudah di-seed). Status lain atau bukan pemilik → 403. Bila matriks PRD menyebut Sales Admin "Semua" pada baris Export, tiket verifikasi menyelaraskan matriks tersebut ke "Milik" agar konsisten dengan permission seeder.
 - **Route & respons**: satu route unduh `/quotations/{quotation}/export` (nama `quotations.export`, `uuid` sebagai kunci). Respons berupa unduhan PDF (`Content-Type: application/pdf`, `Content-Disposition: attachment`) dengan nama file berbasis nomor Quotation yang aman untuk filesystem (garis miring dinormalkan). Controller memeriksa Gate lalu mengembalikan PDF. Endpoint tersedia untuk semua pengguna login berizin; tidak ada state khusus di frontend.
@@ -69,5 +73,5 @@ Modul output dan penutup MVP sesuai MVP-06 dan checklist Fase 5:
 ## Further Notes
 
 - Spec ini adalah penutup rangkaian `.scratch/quotation-builder/spec.md` → `.scratch/quotation-lifecycle/spec.md` → `.scratch/quotation-delivery/spec.md`; checklist PRD Fase 3–5 ditandai selesai pada tiket verifikasi.
-- Instalasi `spatie/laravel-pdf` memerlukan verifikasi lingkungan render (misalnya dependensi browser/headless atau driver yang dipilih paket); bila driver tidak tersedia di CI/test, tentukan konfigurasi yang tidak memanggil browser eksternal untuk test atau tandai kebutuhan lingkungan di catatan tiket.
+- Instalasi `spatie/laravel-pdf` memakai driver `dompdf/dompdf` sehingga render PDF dan test tidak memerlukan browser/headless atau layanan eksternal. Template dibatasi pada dukungan CSS DOMPDF (tabel/layout statis, page-break) dan logo lokal perlu disematkan agar tidak bergantung pada request eksternal.
 - `npm run build` dan Wayfinder perlu dijalankan ulang bila route/halaman berubah.
