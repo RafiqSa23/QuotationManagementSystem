@@ -41,15 +41,16 @@ Rangkuman tiket `.scratch/quotation-builder/issues/`. Spec: `.scratch/quotation-
 
 Rangkuman tiket `.scratch/quotation-lifecycle/issues/`. Spec: `.scratch/quotation-lifecycle/spec.md`.
 
-| Tiket | Judul                                       | Status | Commit    | Verifikasi                                                                                                                                                                                                                       |
-| :---- | :------------------------------------------ | :----- | :-------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 01    | Submit, approve, dan reject Quotation Draft | done   | `2e325c6` | `TransitionQuotationStatusAction` transaksional + state machine, Policy `is_latest` untuk update/submit, rekalkulasi total saat submit, tombol aksi + form alasan + riwayat log di detail; 27 feature test HTTP (368 assertions) |
-| 02    | Send dan close Quotation                    | done   | `20e77bc` | Policy `send`/`close` dengan `is_latest` + kepemilikan, transisi `sent`/`accepted`/`declined` mengisi `sent_at`/`accepted_at` dan log, tombol aksi + toast detail; 8 feature test HTTP (329 assertions)                          |
-| 03    | Revision `-RevN` dan Clone                  | done   | `37ecc42` | Action revisi/clone transaksional, nomor `-RevN` tanpa `document_sequences`, arsip `is_latest=false` read-only, rantai revisi + tombol/marka UI, Clone lintas Customer; 24 feature test HTTP (619 assertions)                    |
+| Tiket | Judul                                       | Status | Commit    | Verifikasi                                                                                                                                                                                                                              |
+| :---- | :------------------------------------------ | :----- | :-------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 01    | Submit, approve, dan reject Quotation Draft | done   | `2e325c6` | `TransitionQuotationStatusAction` transaksional + state machine, Policy `is_latest` untuk update/submit, rekalkulasi total saat submit, tombol aksi + form alasan + riwayat log di detail; 27 feature test HTTP (368 assertions)        |
+| 02    | Send dan close Quotation                    | done   | `20e77bc` | Policy `send`/`close` dengan `is_latest` + kepemilikan, transisi `sent`/`accepted`/`declined` mengisi `sent_at`/`accepted_at` dan log, tombol aksi + toast detail; 8 feature test HTTP (329 assertions)                                 |
+| 03    | Revision `-RevN` dan Clone                  | done   | `37ecc42` | Action revisi/clone transaksional, nomor `-RevN` tanpa `document_sequences`, arsip `is_latest=false` read-only, rantai revisi + tombol/marka UI, Clone lintas Customer; 24 feature test HTTP (619 assertions)                           |
+| 04    | Scheduler kedaluwarsa Quotation             | done   | `dbce424` | Command `quotations:expire` via `TransitionQuotationStatusAction` (actor/IP NULL), hanya `sent` dengan `valid_until` sebelum hari ini WIB, terdaftar scheduler harian `Asia/Jakarta`, idempoten; 3 feature test artisan (33 assertions) |
 
 ## Status verifikasi akhir
 
-- `php artisan test --compact` → 293/293 lulus, 3492 assertions (PostgreSQL `db_qms_test`).
+- `php artisan test --compact` → 296/296 lulus, 3525 assertions (PostgreSQL `db_qms_test`).
 - `vendor/bin/pint --dirty` → bersih.
 - `composer types:check` (PHPStan) → 0 error.
 - `npm run types:check` (tsc) → 0 error.
@@ -58,5 +59,5 @@ Rangkuman tiket `.scratch/quotation-lifecycle/issues/`. Spec: `.scratch/quotatio
 
 ## Limit yang diketahui
 
-1. Fase 3 PRD selesai tiket 01-05; Fase 4 baru tiket 01-03 (submit/approve/reject, send/close, revision/clone), tiket 04 (scheduler kedaluwarsa) belum dikerjakan; Fase 5 (PDF) belum dikerjakan.
+1. Fase 3 PRD selesai tiket 01-05; Fase 4 selesai tiket 01-04 (submit/approve/reject, send/close, revision/clone, scheduler kedaluwarsa); Fase 5 (PDF) belum dikerjakan.
 2. `README.md` menyebut `php artisan storage:link`; tanpa itu logo tersimpan tapi tidak tampil di browser.
