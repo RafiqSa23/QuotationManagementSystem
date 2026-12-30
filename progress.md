@@ -57,9 +57,27 @@ Rangkuman tiket `.scratch/quotation-delivery/issues/`. Spec: `.scratch/quotation
 | 01    | Export PDF Quotation                          | done   | `a43d9cd`                                                       | `spatie/laravel-pdf` + driver `dompdf/dompdf`, route `quotations.export` (UUID), policy izin + status `approved`/`sent` + hak lihat, kop/logo, Customer, metadata, item snapshot multi-halaman, total tersimpan, rekening, S&K fallback profil, tanda tangan, tanpa `cost_price`; prop `canExport` + tombol "Unduh PDF" via Wayfinder; 43 feature test HTTP (234 assertions) |
 | 02    | Sinkronisasi dokumentasi dan verifikasi akhir | done   | `docs: sync milestone 3-5 documentation and verify final build` | 339 test lulus (3759 assertions, PostgreSQL), Pint/PHPStan/tsc/`vp check`/build bersih; PRD Fase 3-5 selesai, matriks Export Sales Admin `Milik`, catatan profil terkini di ERD/skema, UML + `progress.md` sinkron; seluruh perubahan ter-push ke `origin/main`                                                                                                              |
 
+## Data dummy untuk pengecekan manual
+
+Seeder terpisah `database/seeders/DemoDataSeeder.php` (idempoten):
+
+```bash
+php artisan db:seed --class=DemoDataSeeder
+php artisan storage:link   # bila belum ada, agar logo tampil di browser
+```
+
+Isi data:
+
+- Profil perusahaan demo lengkap: logo PNG, NPWP, alamat, rekening, S&K, PPN 11%.
+- Akun demo (password semua `password`): `sales.executive@example.test`, `sales.manager@example.test`, `sales.admin@example.test`, `director@example.test`, `finance@example.test`, dan akun nonaktif `inactive.sales@example.test`. Admin tetap memakai akun dari `.env`.
+- 4 pelanggan aktif (tersebar pada SE/Sales Manager) + 1 pelanggan soft-delete; 7 produk (goods/service, taxable/non-taxable, 1 nonaktif).
+- 13 Quotation: semua status (`draft`, `submitted`, `approved`, `rejected`, `sent`, `accepted`, `declined`, `expired`), 1 quotation 35 item untuk uji PDF multi-halaman, rantai revisi root → `-Rev1` → `-Rev2` dengan arsip `is_latest = false`, 1 Clone, dan riwayat `quotation_logs`.
+- Perbaikan pendukung: `RolePermissionSeeder` memakai kolom polymorphic `model_id`/`model_type` saat membersihkan multi-role, sehingga seeder aman dijalankan ulang saat user sudah ada.
+- Test seeder: `tests/Feature/Seeders/DemoDataSeederTest.php` memverifikasi kelengkapan data dan idempotensi.
+
 ## Status verifikasi akhir
 
-- `php artisan test --compact` → 339/339 lulus, 3759 assertions (PostgreSQL `db_qms_test`).
+- `php artisan test --compact` → 340/340 lulus, 3772 assertions (PostgreSQL `db_qms_test`).
 - `vendor/bin/pint --dirty` → bersih.
 - `composer types:check` (PHPStan) → 0 error.
 - `npm run types:check` (tsc) → 0 error.

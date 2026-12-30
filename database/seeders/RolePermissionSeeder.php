@@ -96,7 +96,8 @@ class RolePermissionSeeder extends Seeder
     {
         foreach (User::all() as $user) {
             $roleIds = DB::table('model_has_roles')
-                ->where('user_id', $user->id)
+                ->where('model_id', $user->id)
+                ->where('model_type', $user->getMorphClass())
                 ->orderBy('role_id')
                 ->pluck('role_id');
 
@@ -105,7 +106,8 @@ class RolePermissionSeeder extends Seeder
             }
 
             DB::table('model_has_roles')
-                ->where('user_id', $user->id)
+                ->where('model_id', $user->id)
+                ->where('model_type', $user->getMorphClass())
                 ->where('role_id', '!=', $roleIds->first())
                 ->delete();
         }
