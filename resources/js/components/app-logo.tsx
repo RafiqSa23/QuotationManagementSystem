@@ -7,12 +7,15 @@ export default function AppLogo() {
 
     return (
         <>
-            <div className="flex aspect-square size-8 items-center justify-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground">
-                <AppLogoIcon className="size-5 fill-current text-white dark:text-black" />
+            <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm shadow-primary/20">
+                <AppLogoIcon className="size-5" />
             </div>
             <div className="ml-1 grid flex-1 text-left text-sm">
-                <span className="mb-0.5 truncate leading-tight font-semibold">
+                <span className="truncate leading-tight font-semibold">
                     {name}
+                </span>
+                <span className="truncate text-[11px] font-medium text-muted-foreground">
+                    Quotation Management
                 </span>
             </div>
         </>

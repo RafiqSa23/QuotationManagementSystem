@@ -378,8 +378,8 @@ export default function CustomersIndex({
         <>
             <Head title="Pelanggan" />
 
-            <div className="space-y-6 p-4">
-                <div className="flex items-start justify-between gap-4">
+            <div className="mx-auto w-full max-w-6xl space-y-6 p-4 md:p-6">
+                <div className="flex flex-wrap items-start justify-between gap-4">
                     <Heading
                         title="Pelanggan"
                         description="Daftar klien yang boleh Anda lihat."
@@ -396,13 +396,14 @@ export default function CustomersIndex({
                     action={customersIndex().url}
                     method="get"
                     options={{ preserveState: true }}
-                    className="flex items-center gap-2"
+                    className="flex flex-wrap items-center gap-2"
                 >
                     <Input
                         name="q"
                         defaultValue={filters.q}
                         placeholder="Cari nama perusahaan"
                         aria-label="Cari nama perusahaan"
+                        className="max-w-sm bg-card"
                     />
                     <Button type="submit" variant="secondary">
                         Cari
@@ -410,15 +411,15 @@ export default function CustomersIndex({
                 </Form>
 
                 {customers.length === 0 ? (
-                    <p className="rounded-lg border p-6 text-sm text-muted-foreground">
+                    <div className="rounded-xl border border-dashed bg-card p-10 text-center text-sm text-muted-foreground">
                         Belum ada pelanggan untuk ditampilkan.
-                    </p>
+                    </div>
                 ) : (
-                    <div className="divide-y rounded-lg border">
+                    <div className="grid gap-3 md:grid-cols-2">
                         {customers.map((customer) => (
                             <div
                                 key={customer.id}
-                                className="flex flex-wrap items-start justify-between gap-3 p-4"
+                                className="flex flex-wrap items-start justify-between gap-3 rounded-xl border bg-card p-4 shadow-sm transition hover:border-primary/30 hover:shadow-md"
                             >
                                 <div className="min-w-0">
                                     <p className="truncate font-medium">
@@ -433,7 +434,7 @@ export default function CustomersIndex({
                                 </div>
 
                                 <div className="flex flex-wrap items-center gap-2 text-right text-sm">
-                                    <div>
+                                    <div className="rounded-lg bg-muted/60 px-3 py-2">
                                         <p>
                                             {customer.default_payment_terms ??
                                                 'Tanpa termin'}

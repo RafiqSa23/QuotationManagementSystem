@@ -310,8 +310,8 @@ export default function ProductsIndex({
         <>
             <Head title="Produk & Jasa" />
 
-            <div className="space-y-6 p-4">
-                <div className="flex items-start justify-between gap-4">
+            <div className="mx-auto w-full max-w-6xl space-y-6 p-4 md:p-6">
+                <div className="flex flex-wrap items-start justify-between gap-4">
                     <Heading
                         title="Produk & Jasa"
                         description="Katalog item yang bisa dipakai pada penawaran."
@@ -358,13 +358,13 @@ export default function ProductsIndex({
                 </Form>
 
                 {products.length === 0 ? (
-                    <p className="rounded-lg border p-6 text-sm text-muted-foreground">
+                    <div className="rounded-xl border border-dashed bg-card p-10 text-center text-sm text-muted-foreground">
                         Belum ada produk untuk ditampilkan.
-                    </p>
+                    </div>
                 ) : (
-                    <div className="overflow-x-auto rounded-lg border">
+                    <div className="overflow-x-auto rounded-xl border bg-card shadow-sm">
                         <table className="w-full text-sm">
-                            <thead className="border-b text-left text-muted-foreground">
+                            <thead className="border-b bg-muted/50 text-left text-xs tracking-wide text-muted-foreground uppercase">
                                 <tr>
                                     <th className="p-3 font-medium">SKU</th>
                                     <th className="p-3 font-medium">Nama</th>
@@ -417,10 +417,11 @@ export default function ProductsIndex({
                                         )}
                                         <td className="p-3">
                                             <Badge
-                                                variant={
+                                                variant="outline"
+                                                className={
                                                     product.is_taxable
-                                                        ? 'outline'
-                                                        : 'secondary'
+                                                        ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
+                                                        : 'text-muted-foreground'
                                                 }
                                             >
                                                 {product.is_taxable
@@ -430,10 +431,11 @@ export default function ProductsIndex({
                                         </td>
                                         <td className="p-3">
                                             <Badge
-                                                variant={
+                                                variant="outline"
+                                                className={
                                                     product.is_active
-                                                        ? 'outline'
-                                                        : 'destructive'
+                                                        ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
+                                                        : 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-300'
                                                 }
                                             >
                                                 {product.is_active

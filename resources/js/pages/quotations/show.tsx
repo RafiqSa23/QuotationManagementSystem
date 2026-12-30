@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { formatDate, formatDateTime, formatMoney } from '@/lib/format';
+import { quotationStatusClass } from '@/lib/status';
 import {
     accept as quotationsAccept,
     approve as quotationsApprove,
@@ -136,7 +137,7 @@ export default function QuotationsShow({
         <>
             <Head title={`Quotation ${quotation.quotation_number}`} />
 
-            <div className="space-y-6 p-4">
+            <div className="mx-auto w-full max-w-6xl space-y-6 p-4 md:p-6">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                     <Heading
                         title={quotation.quotation_number}
@@ -270,7 +271,7 @@ export default function QuotationsShow({
                 {canApprove && (
                     <Form
                         {...quotationsReject.form(quotation.uuid)}
-                        className="space-y-3 rounded-lg border p-4"
+                        className="space-y-3 rounded-xl border bg-card p-4 shadow-sm"
                     >
                         {({ processing, errors }) => (
                             <>
@@ -310,7 +311,7 @@ export default function QuotationsShow({
                 )}
 
                 <div className="grid gap-4 md:grid-cols-2">
-                    <section className="space-y-3 rounded-lg border p-4 text-sm">
+                    <section className="space-y-3 rounded-xl border bg-card p-4 text-sm shadow-sm">
                         <div className="flex items-center justify-between gap-2">
                             <h3 className="font-medium">Informasi dokumen</h3>
                             <div className="flex flex-wrap gap-2">
@@ -322,7 +323,12 @@ export default function QuotationsShow({
                                 {!quotation.is_latest && (
                                     <Badge variant="outline">Arsip</Badge>
                                 )}
-                                <Badge variant="outline">
+                                <Badge
+                                    variant="outline"
+                                    className={quotationStatusClass(
+                                        quotation.status,
+                                    )}
+                                >
                                     {quotation.status_label}
                                 </Badge>
                             </div>
@@ -395,7 +401,7 @@ export default function QuotationsShow({
                         </dl>
                     </section>
 
-                    <section className="space-y-3 rounded-lg border p-4 text-sm">
+                    <section className="space-y-3 rounded-xl border bg-card p-4 text-sm shadow-sm">
                         <h3 className="font-medium">Pelanggan</h3>
                         <div className="space-y-1">
                             <p className="font-medium">
@@ -430,13 +436,13 @@ export default function QuotationsShow({
                 <section className="space-y-3">
                     <h3 className="font-medium">Item</h3>
                     {quotation.items.length === 0 ? (
-                        <p className="rounded-lg border p-6 text-sm text-muted-foreground">
+                        <p className="rounded-xl border border-dashed bg-card p-8 text-center text-sm text-muted-foreground">
                             Belum ada item pada Quotation ini.
                         </p>
                     ) : (
-                        <div className="overflow-x-auto rounded-lg border">
+                        <div className="overflow-x-auto rounded-xl border bg-card shadow-sm">
                             <table className="w-full text-sm">
-                                <thead className="border-b text-left text-muted-foreground">
+                                <thead className="border-b bg-muted/50 text-left text-xs tracking-wide text-muted-foreground uppercase">
                                     <tr>
                                         <th className="p-3 font-medium">
                                             Item
@@ -514,7 +520,7 @@ export default function QuotationsShow({
                 </section>
 
                 <div className="grid gap-4 md:grid-cols-2">
-                    <section className="space-y-3 rounded-lg border p-4 text-sm">
+                    <section className="space-y-3 rounded-xl border bg-card p-4 text-sm shadow-sm">
                         <h3 className="font-medium">Syarat & ketentuan</h3>
                         <p className="whitespace-pre-line text-muted-foreground">
                             {quotation.terms_and_conditions ||
@@ -522,7 +528,7 @@ export default function QuotationsShow({
                         </p>
                     </section>
 
-                    <section className="space-y-2 rounded-lg border p-4 text-sm">
+                    <section className="space-y-2 rounded-xl border bg-card p-4 text-sm shadow-sm">
                         <div className="flex justify-between gap-4">
                             <span className="text-muted-foreground">
                                 Subtotal
@@ -570,7 +576,12 @@ export default function QuotationsShow({
                                 <span className="font-mono">
                                     {member.quotation_number}
                                 </span>
-                                <Badge variant="outline">
+                                <Badge
+                                    variant="outline"
+                                    className={quotationStatusClass(
+                                        member.status,
+                                    )}
+                                >
                                     {member.status_label}
                                 </Badge>
                                 {member.is_latest && (
@@ -584,13 +595,13 @@ export default function QuotationsShow({
                 <section className="space-y-3">
                     <h3 className="font-medium">Riwayat log</h3>
                     {quotation.logs.length === 0 ? (
-                        <p className="rounded-lg border p-6 text-sm text-muted-foreground">
+                        <p className="rounded-xl border border-dashed bg-card p-8 text-center text-sm text-muted-foreground">
                             Belum ada riwayat log.
                         </p>
                     ) : (
-                        <div className="overflow-x-auto rounded-lg border">
+                        <div className="overflow-x-auto rounded-xl border bg-card shadow-sm">
                             <table className="w-full text-sm">
-                                <thead className="border-b text-left text-muted-foreground">
+                                <thead className="border-b bg-muted/50 text-left text-xs tracking-wide text-muted-foreground uppercase">
                                     <tr>
                                         <th className="p-3 font-medium">
                                             Waktu

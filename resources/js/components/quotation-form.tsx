@@ -299,7 +299,10 @@ export default function QuotationForm({
         <>
             <Head title={title} />
 
-            <form onSubmit={submit} className="space-y-6 p-4">
+            <form
+                onSubmit={submit}
+                className="mx-auto w-full max-w-5xl space-y-6 p-4 md:p-6"
+            >
                 <div className="flex flex-wrap items-start justify-between gap-4">
                     <Heading title={title} description={description} />
                     <Button variant="outline" asChild>
@@ -307,7 +310,7 @@ export default function QuotationForm({
                     </Button>
                 </div>
 
-                <section className="space-y-4 rounded-lg border p-4">
+                <section className="space-y-4 rounded-xl border bg-card p-4 shadow-sm md:p-5">
                     <h3 className="font-medium">Header</h3>
 
                     <div className="grid gap-2">
@@ -402,7 +405,7 @@ export default function QuotationForm({
                     </div>
                 </section>
 
-                <section className="space-y-4 rounded-lg border p-4">
+                <section className="space-y-4 rounded-xl border bg-card p-4 shadow-sm md:p-5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         <h3 className="font-medium">Item</h3>
                         <Button
@@ -428,7 +431,7 @@ export default function QuotationForm({
                         return (
                             <div
                                 key={index}
-                                className="space-y-4 rounded-lg border p-4"
+                                className="space-y-4 rounded-xl border bg-card p-4 shadow-sm md:p-5"
                             >
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                     <h4 className="font-medium">
@@ -745,7 +748,7 @@ export default function QuotationForm({
                     })}
                 </section>
 
-                <section className="space-y-4 rounded-lg border p-4">
+                <section className="space-y-4 rounded-xl border bg-card p-4 shadow-sm md:p-5">
                     <h3 className="font-medium">Discount Global</h3>
 
                     <div className="grid gap-4 md:grid-cols-2">
@@ -803,7 +806,7 @@ export default function QuotationForm({
                     </div>
                 </section>
 
-                <section className="space-y-2 rounded-lg border p-4 text-sm">
+                <section className="space-y-2 rounded-xl border bg-card p-4 text-sm shadow-sm md:p-5">
                     <h3 className="font-medium">Ringkasan</h3>
                     <div className="flex justify-between gap-4">
                         <span className="text-muted-foreground">Subtotal</span>

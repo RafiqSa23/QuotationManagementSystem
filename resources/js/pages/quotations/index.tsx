@@ -3,6 +3,7 @@ import Heading from '@/components/heading';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { formatDate, formatMoney } from '@/lib/format';
+import { quotationStatusClass } from '@/lib/status';
 import {
     clone as quotationsClone,
     create as quotationsCreate,
@@ -40,7 +41,7 @@ export default function QuotationsIndex({
         <>
             <Head title="Quotation" />
 
-            <div className="space-y-6 p-4">
+            <div className="mx-auto w-full max-w-6xl space-y-6 p-4 md:p-6">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                     <Heading
                         title="Quotation"
@@ -56,13 +57,13 @@ export default function QuotationsIndex({
                 </div>
 
                 {quotations.length === 0 ? (
-                    <p className="rounded-lg border p-6 text-sm text-muted-foreground">
+                    <div className="rounded-xl border border-dashed bg-card p-10 text-center text-sm text-muted-foreground">
                         Belum ada Quotation untuk ditampilkan.
-                    </p>
+                    </div>
                 ) : (
-                    <div className="overflow-x-auto rounded-lg border">
+                    <div className="overflow-x-auto rounded-xl border bg-card shadow-sm">
                         <table className="w-full text-sm">
-                            <thead className="border-b text-left text-muted-foreground">
+                            <thead className="border-b bg-muted/50 text-left text-xs tracking-wide text-muted-foreground uppercase">
                                 <tr>
                                     <th className="p-3 font-medium">Nomor</th>
                                     <th className="p-3 font-medium">
@@ -80,7 +81,10 @@ export default function QuotationsIndex({
                             </thead>
                             <tbody className="divide-y">
                                 {quotations.map((quotation) => (
-                                    <tr key={quotation.uuid}>
+                                    <tr
+                                        key={quotation.uuid}
+                                        className="transition-colors hover:bg-muted/40"
+                                    >
                                         <td className="p-3">
                                             <div className="flex flex-wrap items-center gap-2">
                                                 <Link
@@ -89,7 +93,7 @@ export default function QuotationsIndex({
                                                             quotation.uuid,
                                                         ).url
                                                     }
-                                                    className="font-mono underline-offset-4 hover:underline"
+                                                    className="font-mono font-medium text-primary underline-offset-4 hover:underline"
                                                 >
                                                     {quotation.quotation_number}
                                                 </Link>
@@ -119,11 +123,16 @@ export default function QuotationsIndex({
                                             )}
                                         </td>
                                         <td className="p-3">
-                                            <Badge variant="outline">
+                                            <Badge
+                                                variant="outline"
+                                                className={quotationStatusClass(
+                                                    quotation.status,
+                                                )}
+                                            >
                                                 {quotation.status_label}
                                             </Badge>
                                         </td>
-                                        <td className="p-3 text-right">
+                                        <td className="p-3 text-right font-medium tabular-nums">
                                             {formatMoney(quotation.grand_total)}
                                         </td>
                                         <td className="p-3 text-right">

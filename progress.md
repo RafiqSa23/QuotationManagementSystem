@@ -84,6 +84,14 @@ Isi data:
 - `npm run check` → format + lint bersih.
 - `npm run build` → sukses.
 
+## UI/UX tema hijau
+
+- Token global `resources/css/app.css`: palet emerald/forest green light & dark, radius 0.75rem, focus ring hijau, background off-white hangat.
+- Branding & shell: logo baru, sidebar hijau dengan item aktif solid, header sticky blur, menu starter kit (Repository/Documentation) dihapus.
+- Dashboard baru: hero sambutan, kartu aksi berbasis permission, alur status quotation.
+- Halaman utama dirapikan: container konsisten, card/table/empty state, badge status quotation semantik (`resources/js/lib/status.ts`), form quotation, users, settings, auth, dan landing page.
+- Verifikasi: `npm run check`, `npm run types:check`, `npm run build` bersih; test fitur terkait 241 lulus (3382 assertions).
+
 ## Limit yang diketahui
 
 1. Fase 3 PRD selesai tiket 01-05; Fase 4 selesai tiket 01-04 (submit/approve/reject, send/close, revision/clone, scheduler kedaluwarsa); Fase 5 selesai tiket 01-02 (export PDF + verifikasi akhir).

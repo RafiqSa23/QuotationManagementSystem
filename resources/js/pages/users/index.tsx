@@ -268,8 +268,8 @@ export default function UsersIndex({
         <>
             <Head title="Users" />
 
-            <div className="space-y-6 p-4">
-                <div className="flex items-start justify-between gap-4">
+            <div className="mx-auto w-full max-w-6xl space-y-6 p-4 md:p-6">
+                <div className="flex flex-wrap items-start justify-between gap-4">
                     <Heading
                         title="Users"
                         description="Manage team accounts, roles, and access."
@@ -277,11 +277,11 @@ export default function UsersIndex({
                     <CreateUserDialog roles={roles} />
                 </div>
 
-                <div className="divide-y rounded-lg border">
+                <div className="divide-y rounded-xl border bg-card shadow-sm">
                     {users.map((user) => (
                         <div
                             key={user.id}
-                            className="flex flex-wrap items-center justify-between gap-3 p-4"
+                            className="flex flex-wrap items-center justify-between gap-3 p-4 transition-colors hover:bg-muted/40"
                         >
                             <div className="min-w-0">
                                 <p className="truncate font-medium">
@@ -293,14 +293,18 @@ export default function UsersIndex({
                             </div>
 
                             <div className="flex flex-wrap items-center gap-2">
-                                <Badge variant="secondary">
+                                <Badge
+                                    variant="secondary"
+                                    className="bg-accent text-accent-foreground"
+                                >
                                     {user.role ?? 'no role'}
                                 </Badge>
                                 <Badge
-                                    variant={
+                                    variant="outline"
+                                    className={
                                         user.is_active
-                                            ? 'outline'
-                                            : 'destructive'
+                                            ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
+                                            : 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-300'
                                     }
                                 >
                                     {user.is_active ? 'Active' : 'Inactive'}
@@ -326,7 +330,7 @@ export default function UsersIndex({
                                                 size="sm"
                                                 variant={
                                                     user.is_active
-                                                        ? 'destructive'
+                                                        ? 'outline'
                                                         : 'secondary'
                                                 }
                                                 disabled={processing}
