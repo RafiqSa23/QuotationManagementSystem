@@ -10,7 +10,7 @@
 
 ### 1.1 `company_profiles` (Profil Perusahaan — Singleton)
 
-Satu baris untuk seluruh instalasi. Nilainya disalin ke dokumen saat penawaran dibuat.
+Satu baris untuk seluruh instalasi. Saat penawaran dibuat, hanya tarif PPN (`default_tax_rate`) yang disalin ke `quotations.tax_rate`; export PDF membaca profil perusahaan terkini saat dokumen dirender.
 
 | Kolom               | Tipe Data PostgreSQL | Constraint               | Keterangan                              |
 | :------------------ | :------------------- | :----------------------- | :-------------------------------------- |

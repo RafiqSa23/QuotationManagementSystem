@@ -77,7 +77,7 @@ RBAC memakai `spatie/laravel-permission`. Nama role kanonik (slug) dipakai di ko
 | Submit ke Manager                         | Milik | Semua | Semua |    —     |    —    |            Ya             |
 | Approve / Reject (single-tier)            |   —   |  Ya   |  Ya   |   Ya¹    |    —    |             —             |
 | Buat revisi (`Rev N`)                     | Milik | Semua | Semua |    —     |    —    |            Ya             |
-| Export PDF (`Approved`/`Sent`)            | Milik | Semua | Semua |  Semua   |  Semua  |           Semua           |
+| Export PDF (`Approved`/`Sent`)            | Milik | Semua | Semua |  Semua   |  Semua  |           Milik           |
 | Update status akhir `Accepted`/`Declined` | Milik | Semua | Semua |    —     |    —    |             —             |
 | Pindahkan kepemilikan pelanggan           |   —   |  Ya   |  Ya   |    —     |    —    |             —             |
 | Profil perusahaan & tarif PPN             |   —   |   —   |  Ya   |    —     |    —    |             —             |
@@ -184,6 +184,6 @@ discount_amount (global) = (percentage) subtotal × discount_value / 100
 - [x] Dokumen: PRD, ERD, skema DB, UML, glosarium (single-company, Laravel 13, PostgreSQL 18)
 - [x] **Fase 1:** Scaffold Laravel 13 React starter kit, PostgreSQL 18 (`DB_QMS`), Spatie RBAC, migrasi, seeder admin + 6 role, middleware `is_active`, register dimatikan
 - [x] **Fase 2:** Profil perusahaan, CRUD master pelanggan, CRUD master produk/jasa
-- [ ] **Fase 3:** `QuotationCalculatorService` (BCMath + alokasi diskon proporsional), `DocumentNumberGenerator` (`FOR UPDATE`), UI _Quotation Builder_
-- [ ] **Fase 4:** State machine `QuotationStatus`, approval/reject, revisi (`-RevN`), scheduler `Expired`
-- [ ] **Fase 5:** Export PDF A4 (`spatie/laravel-pdf`), automated feature tests (Pest)
+- [x] **Fase 3:** `QuotationCalculatorService` (BCMath + alokasi diskon proporsional), `DocumentNumberGenerator` (`FOR UPDATE`), UI _Quotation Builder_
+- [x] **Fase 4:** State machine `QuotationStatus`, approval/reject, revisi (`-RevN`), scheduler `Expired`
+- [x] **Fase 5:** Export PDF A4 (`spatie/laravel-pdf`, driver `dompdf`), automated feature tests (Pest)

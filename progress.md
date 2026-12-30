@@ -48,9 +48,18 @@ Rangkuman tiket `.scratch/quotation-lifecycle/issues/`. Spec: `.scratch/quotatio
 | 03    | Revision `-RevN` dan Clone                  | done   | `37ecc42` | Action revisi/clone transaksional, nomor `-RevN` tanpa `document_sequences`, arsip `is_latest=false` read-only, rantai revisi + tombol/marka UI, Clone lintas Customer; 24 feature test HTTP (619 assertions)                           |
 | 04    | Scheduler kedaluwarsa Quotation             | done   | `dbce424` | Command `quotations:expire` via `TransitionQuotationStatusAction` (actor/IP NULL), hanya `sent` dengan `valid_until` sebelum hari ini WIB, terdaftar scheduler harian `Asia/Jakarta`, idempoten; 3 feature test artisan (33 assertions) |
 
+## Irisan 5: Quotation Delivery
+
+Rangkuman tiket `.scratch/quotation-delivery/issues/`. Spec: `.scratch/quotation-delivery/spec.md`.
+
+| Tiket | Judul                                         | Status | Commit                                                          | Verifikasi                                                                                                                                                                                                                                                                                                                                                                   |
+| :---- | :-------------------------------------------- | :----- | :-------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 01    | Export PDF Quotation                          | done   | `a43d9cd`                                                       | `spatie/laravel-pdf` + driver `dompdf/dompdf`, route `quotations.export` (UUID), policy izin + status `approved`/`sent` + hak lihat, kop/logo, Customer, metadata, item snapshot multi-halaman, total tersimpan, rekening, S&K fallback profil, tanda tangan, tanpa `cost_price`; prop `canExport` + tombol "Unduh PDF" via Wayfinder; 43 feature test HTTP (234 assertions) |
+| 02    | Sinkronisasi dokumentasi dan verifikasi akhir | done   | `docs: sync milestone 3-5 documentation and verify final build` | 339 test lulus (3759 assertions, PostgreSQL), Pint/PHPStan/tsc/`vp check`/build bersih; PRD Fase 3-5 selesai, matriks Export Sales Admin `Milik`, catatan profil terkini di ERD/skema, UML + `progress.md` sinkron; seluruh perubahan ter-push ke `origin/main`                                                                                                              |
+
 ## Status verifikasi akhir
 
-- `php artisan test --compact` → 296/296 lulus, 3525 assertions (PostgreSQL `db_qms_test`).
+- `php artisan test --compact` → 339/339 lulus, 3759 assertions (PostgreSQL `db_qms_test`).
 - `vendor/bin/pint --dirty` → bersih.
 - `composer types:check` (PHPStan) → 0 error.
 - `npm run types:check` (tsc) → 0 error.
@@ -59,5 +68,6 @@ Rangkuman tiket `.scratch/quotation-lifecycle/issues/`. Spec: `.scratch/quotatio
 
 ## Limit yang diketahui
 
-1. Fase 3 PRD selesai tiket 01-05; Fase 4 selesai tiket 01-04 (submit/approve/reject, send/close, revision/clone, scheduler kedaluwarsa); Fase 5 (PDF) belum dikerjakan.
+1. Fase 3 PRD selesai tiket 01-05; Fase 4 selesai tiket 01-04 (submit/approve/reject, send/close, revision/clone, scheduler kedaluwarsa); Fase 5 selesai tiket 01-02 (export PDF + verifikasi akhir).
 2. `README.md` menyebut `php artisan storage:link`; tanpa itu logo tersimpan tapi tidak tampil di browser.
+3. Export PDF membaca profil perusahaan terkini saat dirender dan hanya tersedia untuk status `Approved`/`Sent`; logo memakai disk `public` sehingga file logo harus ada saat ekspor.

@@ -16,3 +16,7 @@
 - [x] Clone menyalin Customer, header, dan item snapshot; boleh mengganti Customer ke Customer lain yang boleh dilihat pelaku; total dihitung ulang server; log `cloned` tercatat pada Quotation baru dengan pelaku dan IP
 - [x] Halaman detail dan daftar menampilkan tombol Revision/Clone hanya sesuai izin dan status, penanda Revision/arsip, serta rantai revisi dapat ditelusuri
 - [x] Feature test HTTP (Pest, PostgreSQL) mencakup Revision dari keempat status sah, nomor `-RevN` berurutan, relasi root/parent/revision, penandaan `is_latest`, salinan item dan total, 403 Draft/tanpa izin, arsip lama tidak dapat diubah, Clone nomor baru + Draft, dan Clone lintas Customer
+
+## Comments
+
+- Commit `37ecc42`: `CreateQuotationRevisionAction` dan `CloneQuotationAction` transaksional; revisi memakai nomor root + `-RevN` tanpa `document_sequences`, menandai dokumen lama `is_latest = false` sebagai arsip baca-saja; Clone selalu Draft bernomor baru lintas Customer. Halaman detail/daftar menampilkan tombol, penanda Revision/arsip, dan rantai revisi. Feature test Revision/Clone mencakup keempat status sah, rantai relasi, 403, dan Clone lintas Customer.

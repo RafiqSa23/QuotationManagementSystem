@@ -14,3 +14,7 @@
 - [x] Setiap transisi memeriksa `canTransitionTo`/`allowedTransitions()`, berjalan dalam transaksi, dan mencatat `action`, `from_status`, `to_status`, `notes`, `ip_address`, dan `user_id` pelaku
 - [x] Halaman detail Quotation menampilkan tombol Send, Accepted, dan Declined hanya bila Policy mengizinkan dan status sesuai, lalu aksi kembali ke halaman detail dengan umpan balik sukses
 - [x] Feature test HTTP (Pest, PostgreSQL) mencakup Send dan Close per peran, 403 lintas pemilik/peran, transisi tidak sah, kolom `sent_at`/`accepted_at`, dan isi `quotation_logs`
+
+## Comments
+
+- Commit `20e77bc`: aksi `send`/`accept`/`decline` di `QuotationController` memakai `TransitionQuotationStatusAction`, `QuotationPolicy::send`/`close` dengan `is_latest` + kepemilikan, dan tombol aksi + toast di halaman detail. Feature test Send/Close mencakup matriks peran, 403 lintas pemilik, transisi tidak sah, kolom waktu, dan log.

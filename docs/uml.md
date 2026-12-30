@@ -39,37 +39,32 @@ Catatan:
 
 ## 2. Sequence Diagram — Pembuatan Penawaran & Penomoran Otomatis
 
-Simpan penawaran berstatus `Draft` (nomor diterbitkan saat dokumen dibuat) lalu submit. Penguncian baris mencegah duplikasi nomor.
+Simpan penawaran berstatus `Draft` (nomor diterbitkan saat dokumen dibuat); submit adalah aksi terpisah dari halaman detail. Penguncian baris mencegah duplikasi nomor.
 
 ```mermaid
 sequenceDiagram
     actor Sales as Sales Executive
     participant UI as React QuotationBuilder
     participant Ctrl as QuotationController
-    participant Act as CreateQuotationAction
     participant Seq as DocumentNumberGenerator
     participant DB as PostgreSQL
 
     Sales->>UI: Isi pelanggan, item, diskon, PPN
     UI->>UI: Preview live (Subtotal, DPP, PPN, Total)
-    Sales->>UI: Klik "Simpan & Ajukan"
+    Sales->>UI: Klik "Simpan Draft"
     UI->>Ctrl: POST /quotations (Inertia)
-    Ctrl->>Ctrl: Otorisasi (Policy) + validasi StoreQuotationRequest
-    Ctrl->>Act: execute(data, user)
-    Act->>DB: BEGIN
-    Act->>Seq: generate('QT', tahun, bulan)
+    Ctrl->>Ctrl: Otorisasi (Policy) + validasi request
+    Ctrl->>DB: BEGIN
+    Ctrl->>Seq: generate('QT', tahun, bulan)
     Seq->>DB: SELECT last_sequence FROM document_sequences FOR UPDATE
     DB-->>Seq: row terkunci (seq = 4)
     Seq->>DB: UPDATE last_sequence = 5
-    Seq-->>Act: "QT/2026/12/0005"
-    Act->>Act: Hitung ulang total (BCMath, alokasi diskon proporsional)
-    Act->>DB: INSERT quotations (status draft) & quotation_items
-    Act->>DB: INSERT quotation_logs (created)
-    Act->>DB: UPDATE quotations (status submitted, submitted_at)
-    Act->>DB: INSERT quotation_logs (submitted)
-    Act->>DB: COMMIT
-    Act-->>Ctrl: Quotation
-    Ctrl-->>UI: Redirect /quotations/{uuid} + toast
+    Seq-->>Ctrl: "QT/2026/12/0005"
+    Ctrl->>Ctrl: Hitung ulang total (BCMath, alokasi diskon proporsional)
+    Ctrl->>DB: INSERT quotations (status draft) & quotation_items
+    Ctrl->>DB: INSERT quotation_logs (created)
+    Ctrl->>DB: COMMIT
+    Ctrl-->>UI: Redirect /quotations/{uuid}
 ```
 
 ---
@@ -82,7 +77,7 @@ Revisi tidak mengambil nomor baru: nomor root + sufiks `-RevN`.
 sequenceDiagram
     actor Sales as Sales Executive
     participant UI as React QuotationDetail
-    participant Ctrl as QuotationRevisionController
+    participant Ctrl as QuotationController
     participant Act as CreateQuotationRevisionAction
     participant DB as PostgreSQL
 
@@ -108,12 +103,12 @@ sequenceDiagram
 sequenceDiagram
     actor Manager as Sales Manager
     participant UI as React QuotationDetail
-    participant Ctrl as QuotationApprovalController
+    participant Ctrl as QuotationController
     participant Act as TransitionQuotationStatusAction
     participant DB as PostgreSQL
 
     Manager->>UI: Approve / Reject (alasan wajib)
-    UI->>Ctrl: PATCH /quotations/{uuid}/approve|reject
+    UI->>Ctrl: POST /quotations/{uuid}/approve|reject
     Ctrl->>Ctrl: Otorisasi (Policy: sales_manager/admin) + validasi transisi
     Ctrl->>Act: execute(quotation, to, user, notes)
     Act->>DB: BEGIN
@@ -122,6 +117,29 @@ sequenceDiagram
     Act->>DB: COMMIT
     Act-->>Ctrl: Quotation
     Ctrl-->>UI: Redirect + toast
+```
+
+---
+
+## 4a. Sequence Diagram — Export PDF Resmi
+
+```mermaid
+sequenceDiagram
+    actor User as Pengguna berizin
+    participant UI as React QuotationDetail
+    participant Ctrl as QuotationController
+    participant Pol as QuotationPolicy
+    participant PDF as spatie/laravel-pdf (DOMPDF)
+    participant DB as PostgreSQL
+
+    User->>UI: Klik "Unduh PDF" (status Approved/Sent)
+    UI->>Ctrl: GET /quotations/{uuid}/export
+    Ctrl->>Pol: authorize export (permission + status + hak lihat)
+    Pol-->>Ctrl: diizinkan
+    Ctrl->>DB: Muat Quotation, Customer, item snapshot, CompanyProfile terkini
+    Ctrl->>PDF: Render view pdfs.quotation (A4)
+    PDF-->>Ctrl: Berkas PDF (nama berbasis nomor Quotation)
+    Ctrl-->>UI: Content-Disposition: attachment
 ```
 
 ---
@@ -188,13 +206,14 @@ flowchart LR
     SA --> UC3
     SA --> UC4
     SA --> UC6
+    SA --> UC7
 
     SYS --> UC11
 ```
 
 Catatan RBAC:
 
-- `sales_executive` hanya melihat data `sales_owner_id` / `created_by` miliknya.
+- `sales_executive` dan `sales_admin` hanya melihat data `sales_owner_id` / `created_by` miliknya, termasuk export PDF; `sales_manager`, `admin`, `director`, dan `finance` dapat mengekspor seluruh Quotation berstatus `Approved`/`Sent`.
 - `sales_admin` membuat draf atas instruksi sales; `created_by` = dirinya.
 - Pindah kepemilikan pelanggan (`UC13`) hanya untuk `sales_manager` dan `admin`; target wajib user aktif ber-role `sales_executive` atau `sales_manager`.
 - Katalog produk dapat dilihat semua role ber-permission `products.view`; hanya `sales_manager` dan `admin` yang mengelola (`products.manage`).

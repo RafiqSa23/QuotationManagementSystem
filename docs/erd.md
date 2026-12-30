@@ -190,7 +190,7 @@ erDiagram
 
 ## 2. Ringkasan Kardinalitas Relasi
 
-- **`company_profiles`:** tabel konfigurasi satu baris (`singleton`). Tidak berelasi ke tabel lain; nilainya disalin ke dokumen saat dibuat.
+- **`company_profiles`:** tabel konfigurasi satu baris (`singleton`). Tidak berelasi ke tabel lain; hanya `tax_rate` dan data dokumen yang disalin saat Quotation dibuat, sedangkan export PDF membaca profil terkini saat dirender.
 - **`users` → `customers` (`1:N`):** satu user sales (`sales_executive`/`sales_manager`) memegang banyak pelanggan (`sales_owner_id`, `NOT NULL`).
 - **`users` → `quotations` (`1:N`, dua relasi):** `created_by` pembuat dokumen, `approved_by` penyetuju (`NULL` selama belum disetujui).
 - **`users` ↔ `roles` (`N:M`):** melalui `model_has_roles` (tabel bawaan `spatie/laravel-permission`); `roles` ↔ `permissions` melalui `role_has_permissions`.
