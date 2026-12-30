@@ -50,6 +50,7 @@ Route::middleware(['auth', 'verified'])
         Route::post('/{quotation}/decline', [QuotationController::class, 'decline'])->whereUuid('quotation')->name('decline');
         Route::post('/{quotation}/revise', [QuotationController::class, 'revise'])->whereUuid('quotation')->name('revise');
         Route::post('/{quotation}/clone', [QuotationController::class, 'clone'])->whereUuid('quotation')->name('clone');
+        Route::get('/{quotation}/export', [QuotationController::class, 'export'])->whereUuid('quotation')->name('export');
         Route::get('/{quotation}', [QuotationController::class, 'show'])->whereUuid('quotation')->name('show');
     });
 

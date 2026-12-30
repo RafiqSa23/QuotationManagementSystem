@@ -11,6 +11,7 @@ import {
     clone as quotationsClone,
     decline as quotationsDecline,
     edit as quotationsEdit,
+    exportMethod as quotationsExport,
     index as quotationsIndex,
     reject as quotationsReject,
     revise as quotationsRevise,
@@ -117,6 +118,7 @@ export default function QuotationsShow({
     canClose,
     canRevise,
     canClone,
+    canExport,
     customers,
 }: {
     quotation: QuotationDetail;
@@ -127,6 +129,7 @@ export default function QuotationsShow({
     canClose: boolean;
     canRevise: boolean;
     canClone: boolean;
+    canExport: boolean;
     customers: QuotationCustomerOption[];
 }) {
     return (
@@ -140,6 +143,13 @@ export default function QuotationsShow({
                         description="Detail Quotation dan snapshot item yang tersimpan."
                     />
                     <div className="flex flex-wrap gap-2">
+                        {canExport && (
+                            <Button variant="outline" asChild>
+                                <a href={quotationsExport(quotation.uuid).url}>
+                                    Unduh PDF
+                                </a>
+                            </Button>
+                        )}
                         {canUpdate && (
                             <Button asChild>
                                 <Link href={quotationsEdit(quotation.uuid).url}>

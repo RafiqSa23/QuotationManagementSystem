@@ -20,11 +20,14 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Spatie\LaravelPdf\Facades\Pdf;
+use Spatie\LaravelPdf\PdfBuilder;
 
 class QuotationController extends Controller
 {
@@ -594,6 +597,7 @@ class QuotationController extends Controller
             'canClose' => Gate::allows('close', $quotation),
             'canRevise' => Gate::allows('revise', $quotation),
             'canClone' => $canClone,
+            'canExport' => Gate::allows('export', $quotation),
             'customers' => $customers,
             'quotation' => [
                 'uuid' => $quotation->uuid,
@@ -662,6 +666,36 @@ class QuotationController extends Controller
                 ])->values(),
             ],
         ]);
+    }
+
+    /**
+     * Download an approved or sent quotation as an A4 PDF.
+     */
+    public function export(Quotation $quotation): PdfBuilder
+    {
+        Gate::authorize('export', $quotation);
+
+        $quotation->load([
+            'customer',
+            'items' => fn ($query) => $query->orderBy('sort_order')->orderBy('id'),
+        ]);
+        $profile = CompanyProfile::query()->first();
+        $logoPath = $profile?->logo_path && Storage::disk('public')->exists($profile->logo_path)
+            ? Storage::disk('public')->path($profile->logo_path)
+            : null;
+        $filename = preg_replace('/[^A-Za-z0-9._-]+/', '-', $quotation->quotation_number).'.pdf';
+
+        return Pdf::view('pdfs.quotation', [
+            'quotation' => $quotation,
+            'profile' => $profile,
+            'terms' => filled($quotation->terms_and_conditions)
+                ? $quotation->terms_and_conditions
+                : $profile?->default_terms,
+            'logoPath' => $logoPath,
+        ])
+            ->format('a4')
+            ->name($filename)
+            ->download();
     }
 
     /**

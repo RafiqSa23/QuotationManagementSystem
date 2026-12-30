@@ -97,8 +97,12 @@ class QuotationPolicy
      */
     public function export(User $user, Quotation $quotation): bool
     {
-        return $user->hasPermissionTo('quotations.export')
-            && $this->ownsOrManagesAll($user, $quotation);
+        return in_array($quotation->status, [
+            QuotationStatus::Approved,
+            QuotationStatus::Sent,
+        ], true)
+            && $user->hasPermissionTo('quotations.export')
+            && $this->view($user, $quotation);
     }
 
     /**
