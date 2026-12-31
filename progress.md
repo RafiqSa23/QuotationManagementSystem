@@ -92,6 +92,12 @@ Isi data:
 - Halaman utama dirapikan: container konsisten, card/table/empty state, badge status quotation semantik (`resources/js/lib/status.ts`), form quotation, users, settings, auth, dan landing page.
 - Verifikasi: `npm run check`, `npm run types:check`, `npm run build` bersih; test fitur terkait 241 lulus (3382 assertions).
 
+## QA otomatis
+
+- E2E Playwright (`tests/e2e/app.spec.ts`, `playwright.config.ts`) + axe: auth, matriks 6 role, permission, detail quotation, responsive 390px, dark mode, aksesibilitas login/dashboard.
+- GitHub Actions `.github/workflows/tests.yml` job `e2e` memakai PostgreSQL `db_qms_e2e`, seed demo, dan Chromium; job `ci` tetap menjalankan Pest + static check + build.
+- Verifikasi lokal: `npx playwright test` 15 desktop + 1 mobile lulus.
+
 ## Limit yang diketahui
 
 1. Fase 3 PRD selesai tiket 01-05; Fase 4 selesai tiket 01-04 (submit/approve/reject, send/close, revision/clone, scheduler kedaluwarsa); Fase 5 selesai tiket 01-02 (export PDF + verifikasi akhir).

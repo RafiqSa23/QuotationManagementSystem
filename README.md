@@ -19,14 +19,14 @@ Dokumen acuan: `AGENTS.md`, `docs/`, `GLOSSARY.md`.
 
 ## Role
 
-| Role | Akses utama |
-| :--- | :--- |
-| `sales_executive` | Pelanggan & quotation milik sendiri, submit, revisi, export, close |
-| `sales_manager` | Semua pelanggan & quotation, approve, transfer pelanggan, kelola produk, log |
-| `admin` | Seperti manager + manajemen user & profil perusahaan |
-| `director` | Lihat semua data, export quotation, log |
-| `finance` | Lihat semua data, export quotation, log |
-| `sales_admin` | Pelanggan semua (lihat), quotation milik sendiri, submit, revisi, export |
+| Role              | Akses utama                                                                  |
+| :---------------- | :--------------------------------------------------------------------------- |
+| `sales_executive` | Pelanggan & quotation milik sendiri, submit, revisi, export, close           |
+| `sales_manager`   | Semua pelanggan & quotation, approve, transfer pelanggan, kelola produk, log |
+| `admin`           | Seperti manager + manajemen user & profil perusahaan                         |
+| `director`        | Lihat semua data, export quotation, log                                      |
+| `finance`         | Lihat semua data, export quotation, log                                      |
+| `sales_admin`     | Pelanggan semua (lihat), quotation milik sendiri, submit, revisi, export     |
 
 Satu user hanya punya satu role. Registrasi publik dimatikan; akun dibuat oleh Admin.
 
@@ -46,13 +46,13 @@ Satu user hanya punya satu role. Registrasi publik dimatikan; akun dibuat oleh A
 
     Env wajib:
 
-    | Variabel                     | Keterangan                                                        |
-    | :--------------------------- | :---------------------------------------------------------------- |
-    | `DB_CONNECTION=pgsql`        | koneksi PostgreSQL                                                |
-    | `DB_DATABASE`                | minimal `db_qms`                                                  |
-    | `DB_USERNAME`, `DB_PASSWORD` | kredensial PostgreSQL                                             |
-    | `ADMIN_EMAIL`                | email akun Admin awal                                             |
-    | `ADMIN_PASSWORD`             | **wajib**; seeder berhenti dengan `RuntimeException` bila kosong  |
+    | Variabel                     | Keterangan                                                       |
+    | :--------------------------- | :--------------------------------------------------------------- |
+    | `DB_CONNECTION=pgsql`        | koneksi PostgreSQL                                               |
+    | `DB_DATABASE`                | minimal `db_qms`                                                 |
+    | `DB_USERNAME`, `DB_PASSWORD` | kredensial PostgreSQL                                            |
+    | `ADMIN_EMAIL`                | email akun Admin awal                                            |
+    | `ADMIN_PASSWORD`             | **wajib**; seeder berhenti dengan `RuntimeException` bila kosong |
 
 2. Pasang dependency dan kunci aplikasi:
 
@@ -96,14 +96,14 @@ php artisan db:seed --class=DemoDataSeeder
 
 Akun demo (password semua `password`):
 
-| Email | Role |
-| :--- | :--- |
-| `sales.executive@example.test` | `sales_executive` |
-| `sales.manager@example.test` | `sales_manager` |
-| `sales.admin@example.test` | `sales_admin` |
-| `director@example.test` | `director` |
-| `finance@example.test` | `finance` |
-| `inactive.sales@example.test` | `sales_executive` (nonaktif) |
+| Email                          | Role                         |
+| :----------------------------- | :--------------------------- |
+| `sales.executive@example.test` | `sales_executive`            |
+| `sales.manager@example.test`   | `sales_manager`              |
+| `sales.admin@example.test`     | `sales_admin`                |
+| `director@example.test`        | `director`                   |
+| `finance@example.test`         | `finance`                    |
+| `inactive.sales@example.test`  | `sales_executive` (nonaktif) |
 
 Akun Admin memakai `ADMIN_EMAIL` / `ADMIN_PASSWORD` dari `.env`.
 
@@ -119,6 +119,20 @@ npm run build                   # build produksi
 ```
 
 Status terakhir: 345 test lulus (3882 assertions).
+
+### Test E2E (Playwright + axe)
+
+Butuh aplikasi berjalan di `http://quotationweb.test` (atau set `E2E_BASE_URL`), data demo sudah di-seed, dan akun Admin (`ADMIN_EMAIL` / `ADMIN_PASSWORD` di `.env`).
+
+```bash
+npm run test:e2e          # headless, desktop + mobile 390px
+npm run test:e2e:ui       # mode UI
+npm run test:e2e:report   # buka laporan HTML
+```
+
+Cakupan read-only: auth, matriks 6 role, permission, detail quotation, responsive 390px, dark mode, dan axe (violation serious/critical).
+
+CI GitHub Actions (`tests.yml`) menjalankan dua job: `ci` (Pest, Pint, PHPStan, tsc, vp check, build) dan `e2e` (Playwright + axe terhadap database `db_qms_e2e` yang di-seed demo).
 
 Bila mengubah route/controller, regenerasi helper Wayfinder:
 
