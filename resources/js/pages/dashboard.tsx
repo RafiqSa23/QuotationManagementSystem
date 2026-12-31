@@ -1,170 +1,312 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import {
     ArrowRight,
-    Building2,
-    CheckCircle2,
+    ClipboardList,
     FileText,
-    Package,
-    Send,
+    Inbox,
+    Plus,
     Users,
 } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { formatDate, formatMoney } from '@/lib/format';
+import { quotationStatusClass } from '@/lib/status';
+import { cn } from '@/lib/utils';
 import { dashboard } from '@/routes';
-import { index as customersIndex } from '@/routes/customers';
-import { index as productsIndex } from '@/routes/products';
 import {
     create as quotationsCreate,
     index as quotationsIndex,
+    show as quotationsShow,
 } from '@/routes/quotations';
-import { index as usersIndex } from '@/routes/users';
 import type { Auth } from '@/types';
 
-const steps = [
-    { status: 'Draft', desc: 'Susun item & harga', color: 'bg-slate-400' },
-    { status: 'Submitted', desc: 'Menunggu approval', color: 'bg-amber-500' },
-    { status: 'Approved', desc: 'Siap dikirim', color: 'bg-emerald-500' },
-    { status: 'Sent', desc: 'Terkirim ke pelanggan', color: 'bg-emerald-600' },
-    { status: 'Accepted', desc: 'Disetujui pelanggan', color: 'bg-teal-600' },
-];
+type DashboardQuotation = {
+    uuid: string;
+    quotation_number: string;
+    customer_name: string | null;
+    quotation_date: string;
+    status: string;
+    status_label: string;
+    grand_total: string;
+    revision_number: number;
+};
 
-export default function Dashboard() {
+type DashboardProps = {
+    role: string;
+    roleLabel: string;
+    canCreateQuotations: boolean;
+    summary: {
+        total_quotations: number;
+        draft: number;
+        submitted: number;
+        approved: number;
+        sent: number;
+        accepted: number;
+        rejected: number;
+        declined: number;
+        expired: number;
+        pipeline_value: string;
+        customers: number | null;
+        products_active: number | null;
+        users_active: number | null;
+        users_inactive: number | null;
+    };
+    workspace: {
+        title: string;
+        description: string;
+        total: number;
+        items: DashboardQuotation[];
+    };
+    recent: DashboardQuotation[];
+};
+
+function QuotationRow({
+    quotation,
+    compact = false,
+}: {
+    quotation: DashboardQuotation;
+    compact?: boolean;
+}) {
+    return (
+        <Link
+            href={quotationsShow(quotation.uuid).url}
+            className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 transition-colors hover:bg-muted/50 md:px-5"
+        >
+            <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-sm font-medium text-primary">
+                        {quotation.quotation_number}
+                    </span>
+                    {quotation.revision_number > 0 && (
+                        <Badge variant="secondary" className="text-[11px]">
+                            Rev {quotation.revision_number}
+                        </Badge>
+                    )}
+                </div>
+                <p className="truncate text-sm text-muted-foreground">
+                    {quotation.customer_name ?? '-'}
+                    {!compact && ` · ${formatDate(quotation.quotation_date)}`}
+                </p>
+            </div>
+            <div
+                className={cn(
+                    'flex items-center gap-3',
+                    compact && 'flex-col items-end gap-1',
+                )}
+            >
+                <Badge
+                    variant="outline"
+                    className={quotationStatusClass(quotation.status)}
+                >
+                    {quotation.status_label}
+                </Badge>
+                <span className="text-sm font-medium tabular-nums">
+                    {formatMoney(quotation.grand_total)}
+                </span>
+            </div>
+        </Link>
+    );
+}
+
+export default function Dashboard({
+    roleLabel,
+    canCreateQuotations,
+    summary,
+    workspace,
+    recent,
+}: DashboardProps) {
     const { auth } = usePage<{ auth: Auth }>().props;
 
-    const cards = [
-        auth.canViewQuotations && {
-            title: 'Quotation',
-            desc: 'Lihat, buat, dan kelola penawaran harga.',
-            href: quotationsIndex(),
-            icon: FileText,
-            action: 'Buka Quotation',
+    const metrics = [
+        {
+            label: 'Total Quotation',
+            value: summary.total_quotations.toLocaleString('id-ID'),
         },
-        auth.canViewCustomers && {
-            title: 'Pelanggan',
-            desc: 'Kelola data perusahaan dan kontak PIC.',
-            href: customersIndex(),
-            icon: Building2,
-            action: 'Buka Pelanggan',
+        {
+            label: 'Draft',
+            value: summary.draft.toLocaleString('id-ID'),
         },
-        auth.canViewProducts && {
-            title: 'Produk',
-            desc: 'Atur katalog barang dan jasa beserta harga.',
-            href: productsIndex(),
-            icon: Package,
-            action: 'Buka Produk',
+        {
+            label: 'Submitted',
+            value: summary.submitted.toLocaleString('id-ID'),
         },
-        auth.canManageUsers && {
-            title: 'Users',
-            desc: 'Kelola akun tim, role, dan akses.',
-            href: usersIndex(),
-            icon: Users,
-            action: 'Buka Users',
+        {
+            label: 'Approved / Sent',
+            value: (summary.approved + summary.sent).toLocaleString('id-ID'),
         },
-    ].filter(Boolean) as {
-        title: string;
-        desc: string;
-        href: ReturnType<typeof quotationsIndex>;
-        icon: typeof FileText;
-        action: string;
-    }[];
+        {
+            label: 'Nilai pipeline',
+            value: formatMoney(summary.pipeline_value),
+            highlight: true,
+        },
+    ];
+
+    const hasUsers = summary.users_active !== null;
 
     return (
         <>
             <Head title="Dashboard" />
 
-            <div className="mx-auto w-full max-w-6xl space-y-6 p-4 md:p-6">
-                <section className="relative overflow-hidden rounded-2xl border border-primary/15 bg-primary p-6 text-primary-foreground shadow-sm md:p-8">
-                    <div
-                        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_85%_20%,oklch(0.72_0.14_155/0.45),transparent_50%),radial-gradient(circle_at_10%_110%,oklch(0.55_0.12_175/0.45),transparent_55%)]"
-                        aria-hidden
-                    />
-                    <div className="relative flex flex-wrap items-end justify-between gap-6">
-                        <div className="max-w-xl space-y-2">
-                            <p className="text-xs font-medium tracking-widest text-primary-foreground/70 uppercase">
-                                Quotation Management System
-                            </p>
-                            <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
-                                Selamat datang, {auth.user.name}
+            <div className="mx-auto w-full max-w-6xl space-y-5 p-4 md:p-6">
+                <div className="flex flex-wrap items-end justify-between gap-4">
+                    <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <h1 className="text-2xl font-semibold tracking-tight">
+                                Halo, {auth.user.name}
                             </h1>
-                            <p className="text-sm text-primary-foreground/80">
-                                Pantau alur penawaran harga dan mulai pekerjaan
-                                dari sini.
+                            <Badge
+                                variant="secondary"
+                                className="bg-accent text-accent-foreground"
+                            >
+                                {roleLabel}
+                            </Badge>
+                        </div>
+                        <p className="text-sm text-muted-foreground">
+                            Ringkasan quotation dan pekerjaan yang perlu
+                            ditangani.
+                        </p>
+                    </div>
+                    {canCreateQuotations && (
+                        <Button asChild>
+                            <Link href={quotationsCreate()}>
+                                <Plus />
+                                Buat Quotation
+                            </Link>
+                        </Button>
+                    )}
+                </div>
+
+                <section
+                    aria-label="Ringkasan quotation"
+                    className={cn(
+                        'grid grid-cols-2 gap-3 md:grid-cols-3',
+                        hasUsers ? 'xl:grid-cols-6' : 'xl:grid-cols-5',
+                    )}
+                >
+                    {metrics.map((metric) => (
+                        <div
+                            key={metric.label}
+                            className={cn(
+                                'min-w-0 rounded-xl border bg-card p-4 shadow-sm',
+                                metric.highlight &&
+                                    'border-primary/20 bg-primary/5',
+                            )}
+                        >
+                            <p className="text-xs font-medium text-muted-foreground">
+                                {metric.label}
+                            </p>
+                            <p
+                                className={cn(
+                                    'mt-1.5 text-xl font-semibold tracking-tight tabular-nums md:text-2xl',
+                                    metric.highlight && 'text-primary',
+                                )}
+                            >
+                                {metric.value}
                             </p>
                         </div>
-                        {auth.canViewQuotations && (
-                            <Button
-                                asChild
-                                variant="secondary"
-                                className="bg-primary-foreground text-primary hover:bg-primary-foreground/90"
-                            >
-                                <Link href={quotationsCreate()}>
-                                    Buat Quotation
-                                    <ArrowRight />
-                                </Link>
-                            </Button>
-                        )}
-                    </div>
-                </section>
-
-                <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                    {cards.map((card) => (
-                        <Link
-                            key={card.title}
-                            href={card.href}
-                            className="group rounded-xl border bg-card p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                        >
-                            <div className="mb-4 flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                                <card.icon className="size-5" />
-                            </div>
-                            <h2 className="font-semibold tracking-tight">
-                                {card.title}
-                            </h2>
-                            <p className="mt-1 text-sm text-muted-foreground">
-                                {card.desc}
-                            </p>
-                            <span className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-primary">
-                                {card.action}
-                                <ArrowRight className="size-4 transition group-hover:translate-x-0.5" />
-                            </span>
-                        </Link>
                     ))}
+                    {hasUsers && (
+                        <div className="min-w-0 rounded-xl border bg-card p-4 shadow-sm">
+                            <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                                <Users className="size-3.5" />
+                                Akun tim
+                            </div>
+                            <p className="mt-1.5 text-xl font-semibold tracking-tight tabular-nums md:text-2xl">
+                                {summary.users_active}
+                                <span className="text-sm font-normal text-muted-foreground">
+                                    {' '}
+                                    aktif
+                                </span>
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                                {summary.users_inactive ?? 0} nonaktif
+                            </p>
+                        </div>
+                    )}
                 </section>
 
-                <section className="rounded-xl border bg-card p-5 shadow-sm md:p-6">
-                    <div className="mb-4 flex items-center gap-2">
-                        <CheckCircle2 className="size-5 text-primary" />
-                        <h2 className="font-semibold tracking-tight">
-                            Alur status quotation
-                        </h2>
-                    </div>
-                    <ol className="grid gap-3 md:grid-cols-5">
-                        {steps.map((step, index) => (
-                            <li
-                                key={step.status}
-                                className="rounded-lg border bg-muted/40 p-3"
-                            >
-                                <div className="mb-2 flex items-center gap-2">
-                                    <span
-                                        className={`size-2 rounded-full ${step.color}`}
-                                    />
-                                    <span className="text-xs font-medium text-muted-foreground">
-                                        Tahap {index + 1}
-                                    </span>
+                <div className="grid items-start gap-4 lg:grid-cols-3">
+                    <section className="overflow-hidden rounded-xl border bg-card shadow-sm lg:col-span-2">
+                        <div className="flex items-start justify-between gap-3 border-b p-4 md:p-5">
+                            <div className="flex gap-3">
+                                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                                    <ClipboardList className="size-5" />
+                                </span>
+                                <div className="space-y-0.5">
+                                    <h2 className="font-semibold tracking-tight">
+                                        {workspace.title}
+                                    </h2>
+                                    <p className="text-sm text-muted-foreground">
+                                        {workspace.description}
+                                    </p>
                                 </div>
-                                <p className="text-sm font-semibold">
-                                    {step.status}
+                            </div>
+                            <Badge
+                                variant="secondary"
+                                className="shrink-0 tabular-nums"
+                            >
+                                {workspace.total}
+                            </Badge>
+                        </div>
+
+                        {workspace.items.length === 0 ? (
+                            <div className="flex flex-col items-center justify-center gap-2 px-6 py-12 text-center">
+                                <Inbox className="size-7 text-muted-foreground/60" />
+                                <p className="text-sm font-medium">
+                                    Tidak ada yang perlu ditindaklanjuti
                                 </p>
                                 <p className="text-xs text-muted-foreground">
-                                    {step.desc}
+                                    Semua quotation pada tahap ini sudah beres.
                                 </p>
-                            </li>
-                        ))}
-                    </ol>
-                    <p className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
-                        <Send className="size-3.5" />
-                        Rejected, declined, dan expired tercatat otomatis pada
-                        riwayat quotation.
-                    </p>
-                </section>
+                            </div>
+                        ) : (
+                            <div className="divide-y">
+                                {workspace.items.map((quotation) => (
+                                    <QuotationRow
+                                        key={quotation.uuid}
+                                        quotation={quotation}
+                                    />
+                                ))}
+                            </div>
+                        )}
+
+                        {auth.canViewQuotations && (
+                            <div className="border-t bg-muted/20 px-4 py-2.5 md:px-5">
+                                <Link
+                                    href={quotationsIndex()}
+                                    className="inline-flex items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline"
+                                >
+                                    Lihat semua quotation
+                                    <ArrowRight className="size-3.5" />
+                                </Link>
+                            </div>
+                        )}
+                    </section>
+
+                    <section className="overflow-hidden rounded-xl border bg-card shadow-sm">
+                        <div className="flex items-center gap-2 border-b p-4 md:p-5">
+                            <FileText className="size-4 text-primary" />
+                            <h2 className="font-semibold tracking-tight">
+                                Quotation terbaru
+                            </h2>
+                        </div>
+                        {recent.length === 0 ? (
+                            <div className="px-5 py-10 text-center text-sm text-muted-foreground">
+                                Belum ada quotation.
+                            </div>
+                        ) : (
+                            <div className="divide-y">
+                                {recent.map((quotation) => (
+                                    <QuotationRow
+                                        key={quotation.uuid}
+                                        quotation={quotation}
+                                        compact
+                                    />
+                                ))}
+                            </div>
+                        )}
+                    </section>
+                </div>
             </div>
         </>
     );
