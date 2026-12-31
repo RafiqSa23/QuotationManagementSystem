@@ -1,35 +1,35 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { ADMIN_EMAIL, ADMIN_PASSWORD, login } from './helpers';
+import { ADMIN_EMAIL, ADMIN_PASSWORD, loginAs } from './helpers';
 
 const roleCases = [
     {
         role: 'Sales Executive',
-        email: 'sales.executive@example.test',
+        account: 'sales-executive',
         workspace: 'Perlu ditindaklanjuti',
         canCreate: true,
     },
     {
         role: 'Sales Admin',
-        email: 'sales.admin@example.test',
+        account: 'sales-admin',
         workspace: 'Perlu ditindaklanjuti',
         canCreate: true,
     },
     {
         role: 'Sales Manager',
-        email: 'sales.manager@example.test',
+        account: 'sales-manager',
         workspace: 'Antrean approval',
         canCreate: true,
     },
     {
         role: 'Director',
-        email: 'director@example.test',
+        account: 'director',
         workspace: 'Siap diekspor',
         canCreate: false,
     },
     {
         role: 'Finance',
-        email: 'finance@example.test',
+        account: 'finance',
         workspace: 'Siap diekspor',
         canCreate: false,
     },
@@ -79,7 +79,7 @@ test.describe('role dashboards', () => {
         test(`${roleCase.role} sees their dashboard workspace`, async ({
             page,
         }) => {
-            await login(page, roleCase.email);
+            await loginAs(page, roleCase.account);
 
             await expect(
                 page
@@ -108,7 +108,7 @@ test.describe('role dashboards', () => {
             'ADMIN_EMAIL / ADMIN_PASSWORD not configured',
         );
 
-        await login(page, ADMIN_EMAIL, ADMIN_PASSWORD);
+        await loginAs(page, 'admin');
 
         await expect(
             page.getByRole('main').getByText('Admin', { exact: true }),
@@ -120,7 +120,7 @@ test.describe('role dashboards', () => {
 
 test.describe('permissions and quotation detail', () => {
     test('sales executive can open a quotation detail', async ({ page }) => {
-        await login(page, 'sales.executive@example.test');
+        await loginAs(page, 'sales-executive');
         await page.goto('/quotations');
 
         const quotationLink = page
@@ -140,7 +140,7 @@ test.describe('permissions and quotation detail', () => {
     });
 
     test('director gets read-only quotation actions', async ({ page }) => {
-        await login(page, 'director@example.test');
+        await loginAs(page, 'director');
         await page.goto('/quotations');
 
         await expect(
@@ -167,7 +167,7 @@ test.describe('permissions and quotation detail', () => {
     });
 
     test('non-admin cannot open users page', async ({ page }) => {
-        await login(page, 'sales.executive@example.test');
+        await loginAs(page, 'sales-executive');
 
         const response = await page.goto('/users');
 
@@ -180,7 +180,7 @@ test.describe('permissions and quotation detail', () => {
             'ADMIN_EMAIL / ADMIN_PASSWORD not configured',
         );
 
-        await login(page, ADMIN_EMAIL, ADMIN_PASSWORD);
+        await loginAs(page, 'admin');
         const response = await page.goto('/users');
 
         expect(response?.status()).toBe(200);
@@ -192,7 +192,7 @@ test.describe('permissions and quotation detail', () => {
 
 test.describe('appearance and accessibility', () => {
     test('dark mode preference applies', async ({ page }) => {
-        await login(page, 'sales.executive@example.test');
+        await loginAs(page, 'sales-executive');
         await page.goto('/settings/appearance');
 
         await page.getByRole('button', { name: 'Dark', exact: true }).click();
@@ -215,7 +215,7 @@ test.describe('appearance and accessibility', () => {
         );
         expect(seriousLogin).toEqual([]);
 
-        await login(page, 'sales.executive@example.test');
+        await loginAs(page, 'sales-executive');
 
         const dashboardResults = await new AxeBuilder({ page })
             .exclude('#herd-ai-host')
@@ -233,7 +233,7 @@ test.describe('mobile', () => {
     test('@mobile dashboard has no horizontal overflow and menu opens', async ({
         page,
     }) => {
-        await login(page, 'sales.executive@example.test');
+        await loginAs(page, 'sales-executive');
 
         const hasOverflow = await page.evaluate(
             () => document.documentElement.scrollWidth > window.innerWidth,

@@ -96,7 +96,7 @@ Isi data:
 
 - E2E Playwright (`tests/e2e/app.spec.ts`, `playwright.config.ts`) + axe: auth, matriks 6 role, permission, detail quotation, responsive 390px, dark mode, aksesibilitas login/dashboard.
 - GitHub Actions `.github/workflows/tests.yml` job `e2e` memakai PostgreSQL `db_qms_e2e`, seed demo, dan Chromium; job `ci` tetap menjalankan Pest + static check + build.
-- Verifikasi lokal: `npx playwright test` 15 desktop + 1 mobile lulus.
+- Verifikasi lokal: `npx playwright test` 16 desktop + 1 mobile lulus; sesi login per role disimpan sekali via `tests/e2e/auth.setup.ts` (`playwright/.auth`, tidak di-commit) agar tidak kena rate limit login.
 
 ## Limit yang diketahui
 

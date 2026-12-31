@@ -32,9 +32,14 @@ export default defineConfig({
     },
     projects: [
         {
+            name: 'setup',
+            testMatch: /auth\.setup\.ts/,
+        },
+        {
             name: 'chromium',
             use: { ...devices['Desktop Chrome'] },
             grepInvert: /@mobile/,
+            dependencies: ['setup'],
         },
         {
             name: 'mobile-chromium',
@@ -45,6 +50,7 @@ export default defineConfig({
                 hasTouch: true,
             },
             grep: /@mobile/,
+            dependencies: ['setup'],
         },
     ],
     webServer: ci

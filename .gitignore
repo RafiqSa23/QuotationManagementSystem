@@ -3,6 +3,7 @@
 /node_modules
 /public/build
 /playwright-report
+/playwright/.auth
 /test-results
 /blob-report
 /public/fonts-manifest.dev.json
